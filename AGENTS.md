@@ -10,12 +10,12 @@ Navodila za razvoj aplikacije za upravljanje potnih nalogov. Veljajo za vsako sp
 
 ## Struktura projekta
 
-- `backend/` — Spring Boot aplikacija (`pom.xml`, izvorna koda, testi).
-- `frontend/` — React + TypeScript + Vite aplikacija (`package.json`, `tsconfig.json`, izvorna koda).
-- `e2e/` — funkcijski testi v brskalniku (Playwright) po scenarijih iz `SPEC.md`.
-- `.github/workflows/`, `scripts/` — cevovod CI/CD in njegove skripte (**ne spreminjaj**, glej *Prepovedi*).
-- `README.md` — navodila za gradnjo in zagon iz čistega stanja ter seznam testnih uporabnikov z e-pošto in geslom.
-- `PLAN.md` — delovni načrt za trenutno nalogo.
+- `backend/` - Spring Boot aplikacija (`pom.xml`, izvorna koda, testi).
+- `frontend/` - React + TypeScript + Vite aplikacija (`package.json`, `tsconfig.json`, izvorna koda).
+- `e2e/` - funkcijski testi v brskalniku (Playwright) po scenarijih iz `SPEC.md`.
+- `.github/workflows/`, `scripts/` - cevovod CI/CD in njegove skripte (**ne spreminjaj**, glej *Prepovedi*).
+- `README.md` - navodila za gradnjo in zagon iz čistega stanja ter seznam testnih uporabnikov z e-pošto in geslom.
+- `PLAN.md` - delovni načrt za trenutno nalogo.
 
 ## Način dela (`PLAN.md`)
 
@@ -35,7 +35,7 @@ Navodila za razvoj aplikacije za upravljanje potnih nalogov. Veljajo za vsako sp
   - avtorizacijo vlog in dodeljenega potrjevalca (`403`),
   - dovoljene in nedovoljene prehode stanj (`409`),
   - validacije vhodnih podatkov (`400`).
-- **Teste piši iz specifikacije, ne iz kode:** za vsak kriterij sprejemljivosti nove ali spremenjene zgodbe napiši vsaj en test, ki ga preveri — tudi negativne primere (kdo česa **ne sme**: zaposleni, drug potrjevalec). Ime testa naj povzame kriterij. Kjer ima zgodba uporabniški potek, dodaj scenarij v `e2e/testi/`.
+- **Teste piši iz specifikacije, ne iz kode:** za vsak kriterij sprejemljivosti nove ali spremenjene zgodbe napiši vsaj en test, ki ga preveri - tudi negativne primere (kdo česa **ne sme**: zaposleni, drug potrjevalec). Ime testa naj povzame kriterij. Kjer ima zgodba uporabniški potek, dodaj scenarij v `e2e/testi/`.
 
 ## Cevovod (CI/CD)
 
@@ -50,10 +50,10 @@ Navodila za razvoj aplikacije za upravljanje potnih nalogov. Veljajo za vsako sp
 - **API:** vsi končni naslovi REST naj bodo pod `/api/...`. DTO-ji morajo biti ločeni od JPA entitet; entitet in gesel nikoli ne vračaj neposredno v odzivih API.
 - **Varnost:** gesla shranjuj zgoščeno z **BCrypt** (nikoli v čistem besedilu). Zaščita dostopa in preverjanje stanj morata biti uveljavljena na backendu, ne le v uporabniškem vmesniku.
 - **Statusne kode HTTP:**
-  - `400 Bad Request` — neveljavni vhodni podatki (validacija),
-  - `401 Unauthorized` — neprijavljen uporabnik,
-  - `403 Forbidden` — prijavljen uporabnik nima pravic za dejanje ali dostop do tujega naloga,
-  - `409 Conflict` — nedovoljen prehod stanja potnega naloga.
+  - `400 Bad Request` - neveljavni vhodni podatki (validacija),
+  - `401 Unauthorized` - neprijavljen uporabnik,
+  - `403 Forbidden` - prijavljen uporabnik nima pravic za dejanje ali dostop do tujega naloga,
+  - `409 Conflict` - nedovoljen prehod stanja potnega naloga.
 - **Jezik:** celoten uporabniški vmesnik, oznake polj, statusi in sporočila o napakah za uporabnika morajo biti v slovnično pravilni, naravni slovenščini (pravilno ujemanje spola in sklona, jasna in dosledna imena statusov).
 - **Vmesnik:** preprost, pregleden in funkcionalen, brez odvečnih vizualnih elementov.
 - **Frontend:** vsi klici API gredo prek `frontend/src/api.ts`.

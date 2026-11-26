@@ -2,8 +2,8 @@
 
 Interna spletna aplikacija za upravljanje potnih nalogov (oddaja predloga, potrditev/zavrnitev, vnos dejanskih podatkov in poročila, potrditev povračila).
 
-- `backend/` — Java 25, Spring Boot 3.5 (Web, Data JPA, Security, Validation), H2 v datoteki `backend/data/potni-nalogi.mv.db`.
-- `frontend/` — React 19, TypeScript, Vite.
+- `backend/` - Java 25, Spring Boot 3.5 (Web, Data JPA, Security, Validation), H2 v datoteki `backend/data/potni-nalogi.mv.db`.
+- `frontend/` - React 19, TypeScript, Vite.
 
 ## Predpogoji
 
@@ -26,13 +26,13 @@ npm run build       # preverjanje TypeScript tipov + produkcijska gradnja
 V dveh terminalih:
 
 ```bash
-# 1. terminal — backend na http://localhost:8000
+# 1. terminal - backend na http://localhost:8000
 cd backend
 mvn spring-boot:run
 ```
 
 ```bash
-# 2. terminal — frontend na http://localhost:8001
+# 2. terminal - frontend na http://localhost:8001
 cd frontend
 npm ci
 npm run dev
@@ -46,9 +46,9 @@ Podatkovna baza se ustvari ob prvem zagonu v `backend/data/` in se ohrani med po
 
 ## Cevovod CI/CD
 
-- `.github/workflows/ci.yml` — za vsak PR: lint in pravila (ESLint, ArchUnit, `scripts/preveri-pravila.sh`), enotski testi, kakovost (pokritost ≥ 70 %), gradnja enega `.jar` z vgrajenim frontendom, testni deploy in funkcijski testi v brskalniku (`e2e/`). Ob padcu funkcijskih testov k PR doda komentar s posnetki zaslona.
-- `.github/workflows/izdaja.yml` — po mergu v `main`: isti cevovod, paket dokazov in produkcija, ki čaka na odobritev v okolju `production`.
-- `.github/workflows/skladnost-s-specifikacijo.md`, `analiza-neuspeha.md` — agentna koraka (GitHub Agentic Workflows); pred uporabo ju prevedi z `gh aw compile`.
+- `.github/workflows/ci.yml` - za vsak PR: lint in pravila (ESLint, ArchUnit, `scripts/preveri-pravila.sh`), enotski testi, kakovost (pokritost ≥ 70 %), gradnja enega `.jar` z vgrajenim frontendom, testni deploy in funkcijski testi v brskalniku (`e2e/`). Ob padcu funkcijskih testov k PR doda komentar s posnetki zaslona.
+- `.github/workflows/izdaja.yml` - po mergu v `main`: isti cevovod, paket dokazov in produkcija, ki čaka na odobritev v okolju `production`.
+- `.github/workflows/skladnost-s-specifikacijo.md`, `analiza-neuspeha.md` - agentna koraka (GitHub Agentic Workflows); pred uporabo ju prevedi z `gh aw compile`.
 
 ## Funkcijski testi lokalno
 

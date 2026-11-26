@@ -46,7 +46,7 @@ fi
   echo "---"
   echo "Celoten izid, sled (trace) in dnevnik aplikacije: [zagon cevovoda]($RUN_URL) → artefakt \`funkcijski-testi\`."
   echo
-  echo "_Za agenta: popravi kodo, ne testa — razen če test nasprotuje SPEC.md. Datotek v \`.github/\` in \`scripts/\` ne spreminjaj._"
+  echo "_Za agenta: popravi kodo, ne testa - razen če test nasprotuje SPEC.md. Datotek v \`.github/\` in \`scripts/\` ne spreminjaj._"
 } > komentar.md
 
 gh pr comment "$PR" --body-file komentar.md

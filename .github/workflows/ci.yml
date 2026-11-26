@@ -1,7 +1,8 @@
-# Cevovod, ki preveri vsak PR in vsako revizijo — enako, ponovljivo, brez človeka.
-# Faze: lint in pravila → enotski testi → kakovost → gradnja → testni deploy + funkcijski testi.
-# Ko funkcijski testi padejo, job »Komentar s posnetki« k PR doda povzetek in posnetke zaslona,
-# da jih lahko prebere človek ali agent (glej tudi analiza-neuspeha.md).
+# Cevovod, ki preveri vsak PR in vsako revizijo - enako, ponovljivo, brez človeka.
+# Dve vlogi: pospeši delo (agentu ni treba čakati na človeka) in nadzoruje agenta (vsaka faza
+# je varovalka, ki vsili pravilo ali standard).
+# Faze: lint in pravila → enotski testi → pokritost → kakovost kode → gradnja →
+#       testni deploy + funkcijski testi → paket dokazov (komentar k PR).
 name: CI
 
 on:
@@ -75,8 +76,8 @@ jobs:
             backend/target/site/jacoco/jacoco.xml
           if-no-files-found: ignore
 
-  kakovost:
-    name: Kakovost (pokritost)
+  pokritost:
+    name: Pokritost testov (JaCoCo)
     needs: enotski-testi
     runs-on: ubuntu-latest
     steps:
@@ -87,6 +88,39 @@ jobs:
           path: porocila
       - name: Prag pokritosti
         run: python3 scripts/pokritost.py porocila/site/jacoco/jacoco.xml 70 | tee -a "$GITHUB_STEP_SUMMARY"
+
+  kakovost-kode:
+    name: Kakovost kode (SonarQube)
+    needs: enotski-testi
+    runs-on: ubuntu-latest
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+    steps:
+      - name: Brez SONAR_TOKEN preskoči
+        if: env.SONAR_TOKEN == ''
+        run: |
+          echo "### Kakovost kode: preskočeno (ni nastavljen SONAR_TOKEN, glej docs/DEMO.md)" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@v5
+        if: env.SONAR_TOKEN != ''
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v5
+        if: env.SONAR_TOKEN != ''
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+      - name: Analiza in quality gate
+        if: env.SONAR_TOKEN != ''
+        working-directory: backend
+        run: |
+          mvn -B -ntp verify org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
+            -DexcludedGroups=pravila \
+            -Dsonar.host.url=https://sonarcloud.io \
+            -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }} \
+            -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY }} \
+            -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml \
+            -Dsonar.qualitygate.wait=true
 
   gradnja:
     name: Gradnja
@@ -201,3 +235,29 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
           SHA: ${{ github.event.pull_request.head.sha }}
         run: scripts/komentar-posnetki.sh ft "$PR" "$SHA"
+
+  paket-dokazov:
+    name: Paket dokazov (PR)
+    needs: [lint, enotski-testi, pokritost, kakovost-kode, gradnja, testni-deploy]
+    if: always() && github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          path: artefakti
+      - name: Pripravi paket dokazov in ga objavi v PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          BAZA: ${{ github.event.pull_request.base.ref }}
+          REZULTATI: ${{ toJSON(needs) }}
+        run: |
+          scripts/paket-dokazov.sh artefakti pr > paket-dokazov.md
+          cat paket-dokazov.md >> "$GITHUB_STEP_SUMMARY"
+          scripts/lepljivi-komentar.sh "$PR" paket-dokazov paket-dokazov.md

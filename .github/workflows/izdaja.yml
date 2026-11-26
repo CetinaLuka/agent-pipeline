@@ -40,7 +40,7 @@ jobs:
       - name: Pripravi paket dokazov
         env:
           GH_TOKEN: ${{ github.token }}
-        run: scripts/paket-dokazov.sh artefakti | tee paket-dokazov.md >> "$GITHUB_STEP_SUMMARY"
+        run: scripts/paket-dokazov.sh artefakti izdaja | tee paket-dokazov.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: paket-dokazov

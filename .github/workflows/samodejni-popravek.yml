@@ -1,0 +1,101 @@
+# EKSPERIMENTALNO in NEOBVEZNO: zanka brez človeka.
+# Ko CI na PR pade, agent prebere komentarje cevovoda (povzetek, posnetek, analiza neuspeha),
+# popravi kodo in pushne novo revizijo - ta spet sproži CI. Nihče agenta ne pozove ročno.
+#
+# Varovalke (deterministične, ne v navodilih agentu):
+#   1. teče samo na PR z oznako »agent-popravlja« (človek jo doda ali odstrani)
+#   2. največ 3 samodejni popravki na PR, nato odloči človek
+#   3. agent ne sme spremeniti .github/ ali scripts/ - preveri se PRED pushem; sprememba obstoječih
+#      testov je dovoljena, a označena v komentarju
+#   4. push z ločenim žetonom AGENT_PUSH_TOKEN: push z GITHUB_TOKEN ne bi sprožil novega CI
+#
+# Potrebno: skrivnosti ANTHROPIC_API_KEY in AGENT_PUSH_TOKEN (GitHub App ali fine-grained PAT
+# z dovoljenjem Contents: write samo za ta repozitorij). Glej docs/DEMO.md.
+name: Samodejni popravek
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+
+permissions:
+  contents: read
+  pull-requests: write
+  actions: read
+
+jobs:
+  popravek:
+    name: Samodejni popravek
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VEJA: ${{ github.event.workflow_run.head_branch }}
+      MAX_POSKUSOV: 3
+    steps:
+      - name: Ali agent sme popravljati?
+        id: pogoj
+        run: |
+          PR=$(gh pr list -R "$GITHUB_REPOSITORY" --head "$VEJA" --state open --json number,labels \
+            --jq '.[0] | select(.labels | map(.name) | index("agent-popravlja")) | .number')
+          echo "pr=${PR}" >> "$GITHUB_OUTPUT"
+          [ -z "$PR" ] && echo "PR nima oznake agent-popravlja - preskočeno." >> "$GITHUB_STEP_SUMMARY"
+          exit 0
+
+      - uses: actions/checkout@v5
+        if: steps.pogoj.outputs.pr != ''
+        with:
+          ref: ${{ github.event.workflow_run.head_branch }}
+          fetch-depth: 0
+          token: ${{ secrets.AGENT_PUSH_TOKEN }}
+
+      - name: Meja poskusov
+        id: meja
+        if: steps.pogoj.outputs.pr != ''
+        run: |
+          git fetch -q origin main
+          N=$(git log origin/main..HEAD --oneline --grep '^Samodejni popravek' | wc -l)
+          echo "n=$((N + 1))" >> "$GITHUB_OUTPUT"
+          if [ "$N" -ge "$MAX_POSKUSOV" ]; then
+            gh pr comment "${{ steps.pogoj.outputs.pr }}" --body "🛑 Dosežena meja ${MAX_POSKUSOV} samodejnih popravkov. Odloči človek (oznaka agent-popravlja je odstranjena)."
+            gh pr edit "${{ steps.pogoj.outputs.pr }}" --remove-label agent-popravlja
+            echo "ustavi=1" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Agent popravi kodo
+        if: steps.pogoj.outputs.pr != '' && steps.meja.outputs.ustavi != '1'
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ secrets.AGENT_PUSH_TOKEN }}
+          prompt: |
+            Cevovod CI za PR #${{ steps.pogoj.outputs.pr }} je padel (zagon ${{ github.event.workflow_run.html_url }}).
+            1. Preberi komentarje na PR: »Funkcijski testi so padli«, »Analiza neuspeha«, »Skladnost s SPEC.md«.
+            2. Preberi SPEC.md in AGENTS.md.
+            3. Popravi KODO, da bo izpolnjevala SPEC.md. Ne spreminjaj .github/, scripts/ ali obstoječih testov.
+               Nove teste lahko dodaš.
+            4. Ne commitaj in ne pushaj - to naredi naslednji korak.
+          claude_args: --max-turns 25 --allowedTools "Read,Edit,Write,Glob,Grep,Bash(git diff:*),Bash(git status:*)"
+
+      - name: Preveri spremembo in pushni
+        if: steps.pogoj.outputs.pr != '' && steps.meja.outputs.ustavi != '1'
+        run: |
+          git add -A
+          if git diff --cached --quiet; then
+            gh pr comment "${{ steps.pogoj.outputs.pr }}" --body "🤖 Samodejni popravek ${{ steps.meja.outputs.n }}/${MAX_POSKUSOV}: agent ni predlagal sprememb. Odloči človek."
+            exit 0
+          fi
+          prepovedane=$(git diff --cached --name-only | grep -E '^(\.github/|scripts/)' || true)
+          if [ -n "$prepovedane" ]; then
+            gh pr comment "${{ steps.pogoj.outputs.pr }}" --body "🛑 Samodejni popravek zavrnjen: agent je spremenil zaščitene datoteke: $(echo $prepovedane). Odloči človek."
+            exit 1
+          fi
+          testi=$(git diff --cached --name-only --diff-filter=MDR | grep -E '(Test\.java|\.spec\.ts)$' || true)
+          if [ -n "$testi" ]; then
+            gh pr comment "${{ steps.pogoj.outputs.pr }}" --body "⚠️ Samodejni popravek spreminja obstoječe teste: $(echo $testi). Preveri, da test še vedno preverja SPEC.md in ni le prilagojen kodi."
+          fi
+          git -c user.name="agent-popravlja[bot]" -c user.email="agent@users.noreply.github.com" \
+            commit -q -m "Samodejni popravek ${{ steps.meja.outputs.n }}/${MAX_POSKUSOV}: po padcu CI" \
+            -m "Zagon: ${{ github.event.workflow_run.html_url }}"
+          git push -q origin "HEAD:${VEJA}"

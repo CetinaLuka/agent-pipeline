@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Deterministično pravilo nad agentovo presojo. Spreminja ga samo lastnik (CODEOWNERS).
+# Rezultat zapiše kot commit status »Vrata skladnosti« na reviziji PR.
+set -uo pipefail
+
+# ---- pravila, ki jih nastavi ekipa (kot pragovi v quality gatu) ----
+OBCUTLJIVO='^(\.github/|scripts/)|(pom\.xml|package(-lock)?\.json)$|(SecurityConfig\.java|application\.properties)$|/model/'
+MAX_DATOTEK=20                 # večje spremembe vedno pregleda človek
+OBCUTLJIVO_ZAHTEVA_CLOVEKA=1   # občutljive spremembe zahtevajo človeško odobritev PR
+
+# workflow_run iz forka nima pull_requests - poiščemo PR po veji
+if [ -z "${PR:-}" ] && [ -n "${VEJA:-}" ]; then
+  PR=$(gh pr list --head "$VEJA" --state open --json number --jq '.[0].number // empty')
+fi
+[ -z "${PR:-}" ] && { echo "Ni PR-ja za to revizijo."; exit 0; }
+podatki=$(gh pr view "$PR" --json headRefOid,baseRefName,labels,reviews)
+SHA=$(echo "$podatki" | jq -r .headRefOid)     # vedno zadnja revizija PR
+BAZA=$(echo "$podatki" | jq -r .baseRefName)
+
+stanje() {  # stanje <success|failure|pending> <kratek opis> <podrobnosti>
+  gh api -X POST "repos/${GITHUB_REPOSITORY}/statuses/${SHA}" \
+    -f state="$1" -f context="Vrata skladnosti" -f description="${2:0:140}" \
+    -f target_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" > /dev/null
+  { echo "### Vrata skladnosti: $2"; echo; echo "$3"; } >> "$GITHUB_STEP_SUMMARY"
+  echo "$1: $2"
+  exit 0
+}
+
+# Nova revizija: prejšnja presoja agenta ne velja več.
+case "$DOGODEK" in
+  pull_request/opened|pull_request/synchronize|pull_request/reopened)
+    for o in skladnost-ok skladnost-ni-ok; do gh pr edit "$PR" --remove-label "$o" >/dev/null 2>&1 || true; done
+    stanje pending "Čakam na pregled skladnosti agenta" "Nova revizija ${SHA::7}." ;;
+esac
+
+oznake=" $(echo "$podatki" | jq -r '[.labels[].name] | join(" ")') "
+[[ "$oznake" == *" skladnost-ni-ok "* ]] && \
+  stanje failure "Agent: ni skladno s SPEC.md" "Glej komentar »Skladnost s SPEC.md«. Človek lahko presojo preglasi z oznako skladnost-ok."
+[[ "$oznake" != *" skladnost-ok "* ]] && \
+  stanje pending "Čakam na pregled skladnosti agenta" "Oznake skladnost-ok še ni."
+
+# Kdo je dodal oznako? Človek lahko presojo agenta preglasi - to je zavestna odločitev, zato jo zabeležimo.
+kdo=$(gh api "repos/${GITHUB_REPOSITORY}/issues/${PR}/events" --paginate \
+  --jq '[.[] | select(.event=="labeled" and .label.name=="skladnost-ok")] | last | .actor.login')
+
+git fetch -q origin "$BAZA"
+spremembe=$(git diff --name-only "origin/${BAZA}...${SHA}")
+stevilo=$(echo "$spremembe" | grep -c . || true)
+obcutljive=$(echo "$spremembe" | grep -E "$OBCUTLJIVO" | paste -sd, - | sed 's/,/, /g')
+odobritve=$(echo "$podatki" | jq '[.reviews[] | select(.state=="APPROVED")] | length')
+
+if [ "$stevilo" -gt "$MAX_DATOTEK" ] && [ "$odobritve" -eq 0 ]; then
+  stanje failure "Potreben človek: ${stevilo} datotek" "Meja je ${MAX_DATOTEK} datotek. Potrebna je človeška odobritev PR."
+fi
+if [ -n "$obcutljive" ] && [ "$OBCUTLJIVO_ZAHTEVA_CLOVEKA" = 1 ] && [ "$odobritve" -eq 0 ]; then
+  stanje failure "Potreben človek: občutljive spremembe" "Občutljive spremembe: ${obcutljive}. Potrebna je človeška odobritev PR."
+fi
+stanje success "Skladno (agent: ${kdo}), pravila izpolnjena" "Datotek: ${stevilo}, človeških odobritev: ${odobritve}."

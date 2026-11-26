@@ -1,4 +1,5 @@
 ---
+name: Analiza neuspeha
 description: Ko cevovod CI na PR pade, razloži vzrok in predlaga popravek v komentarju k PR.
 on:
   workflow_run:
@@ -24,7 +25,7 @@ timeout-minutes: 15
 # Analiza neuspeha cevovoda
 
 Cevovod **CI** je padel. Tvoja naloga je, da razvijalcu ali agentu, ki bo pripravil naslednjo revizijo,
-natančno poveš, **kaj je šlo narobe in zakaj** — ne da popraviš kodo.
+natančno poveš, **kaj je šlo narobe in zakaj** - ne da popraviš kodo.
 
 - Zagon cevovoda: ${{ github.event.workflow_run.html_url }} (id `${{ github.event.workflow_run.id }}`)
 - Revizija: `${{ github.event.workflow_run.head_sha }}` na veji `${{ github.event.workflow_run.head_branch }}`
@@ -34,10 +35,10 @@ natančno poveš, **kaj je šlo narobe in zakaj** — ne da popraviš kodo.
 1. Poišči pull request, ki pripada tej veji oz. reviziji (`workflow_run.pull_requests` ali iskanje odprtih PR
    po imenu veje). Brez PR-ja ne komentiraj.
 2. Poglej, kateri jobi so padli, in preberi njihove dnevnike (le relevantne dele).
-3. Če so padli funkcijski testi, na PR-ju preberi zadnji komentar »Funkcijski testi so padli« — v njem so
+3. Če so padli funkcijski testi, na PR-ju preberi zadnji komentar »Funkcijski testi so padli« - v njem so
    sporočilo napake, mesto v testu in posnetek zaslona.
 4. Datoteke beri **na reviziji `${{ github.event.workflow_run.head_sha }}`** (prek orodij GitHub), ne iz
-   delovne mape — ta vsebuje privzeto vejo.
+   delovne mape - ta vsebuje privzeto vejo.
 5. Primerjaj s `SPEC.md`: ali je napačna koda ali test? Test popraviti predlagaj samo, če nasprotuje SPEC.md.
 
 ## Oblika komentarja (v slovenščini, krajše od 300 besed)
@@ -47,7 +48,7 @@ natančno poveš, **kaj je šlo narobe in zakaj** — ne da popraviš kodo.
 
 **Kaj je padlo:** test ali korak in kratko sporočilo
 **Pričakovano / dobljeno:** …
-**Verjeten vzrok:** `pot/datoteka:vrstica` — razlaga v enem do dveh stavkih
+**Verjeten vzrok:** `pot/datoteka:vrstica` - razlaga v enem do dveh stavkih
 **Predlog popravka:** majhen diff ali natančen opis
 **Koda ali test?** … (s sklicem na kriterij iz SPEC.md)
 **Zaupanje:** visoko / srednje / nizko

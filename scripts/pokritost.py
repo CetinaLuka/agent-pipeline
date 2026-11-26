@@ -16,6 +16,6 @@ def odstotek(vrsta):
 
 vrstice, veje = odstotek("LINE"), odstotek("BRANCH")
 ok = vrstice >= prag
-print(f"### Kakovost: pokritost vrstic {vrstice:.1f} % (prag {prag:.0f} %), vej {veje:.1f} %")
+print(f"### Pokritost testov: vrstice {vrstice:.1f} % (prag {prag:.0f} %), vej {veje:.1f} %")
 print("\n" + ("✓ Prag je dosežen." if ok else "✗ **Pokritost je pod pragom.** Dodaj teste za nove kriterije iz SPEC.md."))
 sys.exit(0 if ok else 1)

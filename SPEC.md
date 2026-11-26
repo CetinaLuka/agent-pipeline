@@ -1,4 +1,4 @@
-# SPEC.md — Potni nalogi
+# SPEC.md - Potni nalogi
 
 ## Namen
 
