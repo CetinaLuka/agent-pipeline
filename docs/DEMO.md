@@ -23,14 +23,14 @@ vnaprej, da je demo ponovljiv. Lahko jih nadomestiš z živim agentom (glej kone
 ```bash
 cd agent-pipeline
 # .github/CODEOWNERS je že nastavljen na @CetinaLuka
-# model je nastavljen na Claude (engine: claude); za Codex zamenjaj v obeh .md datotekah
+# agentni koraki uporabljajo GitHub Copilot (engine: copilot)
 gh extension install github/gh-aw
 gh aw compile
 git add -A && git commit -m "Agentna koraka: prevedeno z gh aw compile"
 git remote add origin https://github.com/CetinaLuka/agent-pipeline.git
 git push -u origin main
 git push origin --tags
-gh secret set ANTHROPIC_API_KEY
+gh secret set COPILOT_GITHUB_TOKEN    # glej »Copilot« spodaj
 ```
 
 **3. Počakaj na prvi zagon** *CI* in *Izdaja* na `main`. Job *Produkcija* čaka na odobritev - odobri ali zavrni.
@@ -50,6 +50,12 @@ gh variable set PRODUKCIJA_URL --body https://<produkcijski-naslov>
 - Po mergu in kliku »Odobri«: stack `agent-pipeline-prod` (port 8080).
 - V Nginx Proxy Managerju ročno usmeri testni in produkcijski naslov na ta dva porta.
 - Brez `PORTAINER_TOKEN` se deploy preskoči, vse ostalo deluje.
+
+**Copilot:** agentna koraka (`.github/workflows/*.md`) uporabljata Copilot. Skrivnost
+`COPILOT_GITHUB_TOKEN` je osebni žeton z dovoljenjem za Copilot (natančna navodila: dokumentacija gh-aw,
+razdelek o engine »copilot«). Brez creditov se ti koraki zaženejo in padejo, deterministični cevovod pa
+deluje normalno. Za pregled kode lahko vklopiš še vgrajeni **Copilot code review** (ruleset za `main` →
+*Automatically request Copilot code review*).
 
 **Neobvezno:** ruleset za `main` z obveznimi preverjanji (imena jobov se pokažejo po prvem zagonu, dodaj
 tudi *Vrata skladnosti*), SonarQube Cloud (`SONAR_TOKEN`, `SONAR_ORGANIZATION`, `SONAR_PROJECT_KEY`),
@@ -93,13 +99,25 @@ spreminja `SecurityConfig.java` in podatkovni model. To je namerno: pravilo ekip
 **Izdaja (slajda 14 in 15).** Merge PR → workflow *Izdaja*: Preverjanje → Paket dokazov → Produkcija ⏸.
 📸 povzetek joba *Paket dokazov* in zaslon *Review deployments*. V živo klikni **Approve and deploy**.
 
-## 5. Zanka brez človeka (eksperimentalno, `samodejni-popravek.yml`)
+## 5. Zanka brez človeka (`samodejni-popravek.yml`)
 
-Skrivnosti: `ANTHROPIC_API_KEY` in `AGENT_PUSH_TOKEN` (fine-grained PAT ali GitHub App z *Contents: write* samo za ta
-repozitorij; push z `GITHUB_TOKEN` ne bi sprožil novega CI). Na PR dodaj oznako `agent-popravlja`. Ko CI pade, agent
-prebere komentarje, popravi kodo, korak pred pushem zavrne spremembe v `.github/` in `scripts/`, push sproži CI.
-Po 3 poskusih se zanka ustavi in odstrani oznako. Za Codex uporabi `openai/codex-action` po istem vzorcu.
-Preveri vhode akcije v dokumentaciji `anthropics/claude-code-action` (v1), ker se lahko spremenijo.
+Ko CI na PR z oznako `agent-popravlja` pade, workflow v tvojem imenu objavi komentar `@codex …`
+(ali `@copilot …`). Agent teče v oblaku ponudnika na tvoji naročnini (ChatGPT Plus / Copilot), prebere
+komentarje cevovoda, popravi kodo in pushne na vejo PR, kar spet sproži CI. Po 3 poskusih se zanka ustavi.
+Tvoj računalnik ne rabi biti prižgan.
+
+Nastavitev:
+1. **Codex:** na chatgpt.com/codex poveži GitHub in ustvari okolje za `CetinaLuka/agent-pipeline`
+   (Java 25, Node 22). V nastavitvah Codexa dovoli push na veje.
+2. **Žeton za komentar:** fine-grained PAT (samo ta repozitorij; *Pull requests* in *Issues*: Read and write):
+   `gh secret set AGENT_KOMENTAR_TOKEN`. Komentar mora biti tvoj - omemba iz github-actions[bot] agenta ne sproži.
+3. Neobvezno: `gh variable set AGENT_ZA_POPRAVKE --body copilot` za Copilot namesto Codexa.
+4. Na PR dodaj oznako `agent-popravlja`.
+
+Ker agent pusha sam, zaščita cevovoda velja ob mergu: CODEOWNERS za `.github/` in `scripts/` ter
+*Vrata skladnosti* (občutljive spremembe zahtevajo človeka).
+
+**Ročno namesto samodejno:** odstrani oznako in sam napiši na PR `@codex Preberi komentarje cevovoda in popravi kodo po SPEC.md`.
 
 ## 6. Z živim agentom namesto pripravljenih revizij
 
@@ -117,7 +135,7 @@ zato za nastop priporočam pripravljene revizije in živega agenta kot dodatek.
 | `.github/workflows/skladnost-s-specifikacijo.md` | agent: kriteriji iz SPEC.md ✓/✗/NEPREVERJENO |
 | `.github/workflows/analiza-neuspeha.md` | agent: zakaj je CI padel in kaj popraviti |
 | `.github/workflows/vrata-skladnosti.yml` + `scripts/vrata-skladnosti.sh` | pravilo ekipe nad agentovo presojo |
-| `.github/workflows/samodejni-popravek.yml` | eksperimentalno: agent popravi po padcu CI, z varovalkami |
+| `.github/workflows/samodejni-popravek.yml` | po padcu CI v tvojem imenu sproži `@codex` (ali `@copilot`), največ 3 krat |
 | `scripts/paket-dokazov.sh` | paket dokazov za PR (komentar) in za izdajo, z oznako vira vsakega dokaza |
 | `backend/src/test/.../pravila/PravilaProjektaTest.java` | pravila iz AGENTS.md kot ArchUnit testi |
 | `frontend/eslint.config.js` | ESLint + pravilo »API samo prek api.ts« |

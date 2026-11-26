@@ -10,8 +10,8 @@ permissions:
   contents: read
   actions: read
   pull-requests: read
-# Privzeto Copilot. Za Claude ali Codex zamenjaj z »engine: claude« ali »engine: codex« (glej DEMO.md).
-engine: claude
+# Model: GitHub Copilot (skrivnost COPILOT_GITHUB_TOKEN). Lahko tudi claude ali codex.
+engine: copilot
 tools:
   github:
     toolsets: [default, actions]
