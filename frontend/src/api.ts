@@ -1,5 +1,5 @@
 export type Vloga = 'ZAPOSLENI' | 'POTRJEVALEC';
-export type Status = 'ODDANO' | 'ODOBRENO' | 'ZAVRNJENO' | 'CAKA_NA_POVRACILO' | 'POVRNJENO';
+export type Status = 'ODDANO' | 'ODOBRENO' | 'ZAVRNJENO' | 'CAKA_NA_POVRACILO' | 'VRNJENO_V_POPRAVEK' | 'POVRNJENO';
 
 export interface Uporabnik {
   id: number;
@@ -22,6 +22,7 @@ export interface Nalog {
   dejanskaVrnitev: string | null;
   znesekStroskov: number | null;
   porocilo: string | null;
+  razlogVracila: string | null;
 }
 
 export interface PredlogVnos {
@@ -122,6 +123,8 @@ export const api = {
       porocilo: p.porocilo,
     }),
   potrdiPovracilo: (id: number) => zahtevek<Nalog>('POST', `/api/nalogi/${id}/povracilo`),
+  zavrniPovracilo: (id: number, razlog: string) =>
+    zahtevek<Nalog>('POST', `/api/nalogi/${id}/povracilo/zavrnitev`, { razlog }),
 };
 
 export const OZNAKE_STATUSA: Record<Status, string> = {
@@ -129,6 +132,7 @@ export const OZNAKE_STATUSA: Record<Status, string> = {
   ODOBRENO: 'Odobreno',
   ZAVRNJENO: 'Zavrnjeno',
   CAKA_NA_POVRACILO: 'Čaka na povračilo',
+  VRNJENO_V_POPRAVEK: 'Vrnjeno v popravek',
   POVRNJENO: 'Povrnjeno',
 };
 

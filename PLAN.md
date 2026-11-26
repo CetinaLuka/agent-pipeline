@@ -1,13 +1,10 @@
-# PLAN — Potni nalogi
+# PLAN.md - US-06: zavrnitev povračila z razlogom
 
-1. - [x] Podatkovni model in varnost: entiteti `Uporabnik` (vloga, dodeljeni potrjevalec, BCrypt geslo) in `PotniNalog` (stanja, predvideni/dejanski podatki), H2 v datoteki, seed testnih uporabnikov, Spring Security s sejo (401 za neprijavljene, H2 konzola izklopljena).
-2. - [x] Backend API pod `/api`: prijava/odjava/trenutni uporabnik, seznam in podrobnosti nalogov, oddaja predloga, potrditev/zavrnitev, vnos dejanskih podatkov, potrditev povračila; DTO-ji, validacija (400), avtorizacija (403), prehodi stanj (409), slovenska sporočila o napakah.
-3. - [x] Avtomatizirani testi (`mvn test`): 401, 403 (vloge in tuj potrjevalec/zaposleni), 409 (nedovoljeni prehodi), 400 (validacije), celoten uspešen potek.
-4. - [x] Frontend (React 19 + TypeScript + Vite): prijava, glava z imenom/vlogo/odjavo, seznam nalogov, obrazec za predlog, podrobnosti z akcijami glede na vlogo in stanje, obrazec za dejanske podatke; vse v slovenščini; `npm run build`.
-5. - [x] `README.md` z ukazi za gradnjo in zagon iz čistega stanja ter testnimi uporabniki.
-6. - [x] Končno preverjanje v živo (vrata 8000 backend, 8001 frontend): glavni potek, zavrnitev, nedovoljena dejanja (tuj potrjevalec, zaposleni na lastnem nalogu, neveljaven prehod), ohranitev podatkov po ponovnem zagonu backenda; ustavitev strežnikov in čiščenje začasnih datotek.
-
-## Spremembe načrta
-
-- Prijava: namesto razveljavitve seje ob prijavi se uporabi `changeSessionId()` (zaščita pred fiksacijo seje, deluje tudi v MockMvc testih).
-- Datoteka `tsconfig.tsbuildinfo` se piše v `frontend/node_modules/.tmp/`, da v projektu ne ostajajo začasne datoteke.
+1. [x] Podatkovni model: stanje `VRNJENO_V_POPRAVEK`, polje `razlogVracila` v `PotniNalog`, `NalogDto`
+2. [x] Backend: `POST /api/nalogi/{id}/povracilo/zavrnitev` z obveznim razlogom (`ZavrnitevPovracilaDto`)
+3. [x] Backend: ponoven vnos dejanskih podatkov in poročila pri stanju `VRNJENO_V_POPRAVEK`
+4. [x] Varnost: končni naslov dodan med akcije potrjevalca v `SecurityConfig`
+5. [x] Testi API: uspešna zavrnitev in ponovna oddaja, prazen razlog (400), zaposleni (403), napačno stanje (409)
+6. [x] Frontend: gumb *Zavrni povračilo* z razlogom, prikaz razloga, nov status
+7. [x] Funkcijski test: `e2e/testi/us-06-zavrnitev-povracila.spec.ts`
+8. [ ] Celoten potek preverjen v cevovodu (testno okolje + funkcijski testi)

@@ -72,7 +72,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/nalogi").hasRole("ZAPOSLENI")
                         .requestMatchers(HttpMethod.POST, "/api/nalogi/*/porocilo").hasRole("ZAPOSLENI")
                         .requestMatchers(HttpMethod.POST,
-                                "/api/nalogi/*/potrditev", "/api/nalogi/*/zavrnitev", "/api/nalogi/*/povracilo")
+                                "/api/nalogi/*/potrditev", "/api/nalogi/*/zavrnitev", "/api/nalogi/*/povracilo",
+                                "/api/nalogi/*/povracilo/zavrnitev")
                         .hasRole("POTRJEVALEC")
                         .requestMatchers("/api/**").authenticated()
                         // zgrajeni frontend, ki ga streže ista aplikacija (en artefakt za testno okolje in produkcijo)
