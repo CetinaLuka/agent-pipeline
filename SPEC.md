@@ -34,6 +34,7 @@ Ob prvem zagonu na prazni bazi naj aplikacija ustvari naslednje testne uporabnik
 | `ODOBRENO` | Odobreno | Predlog je potrjen; zaposleni lahko po poti vnese dejanske podatke |
 | `ZAVRNJENO` | Zavrnjeno | Predlog je zavrnjen (končno stanje) |
 | `CAKA_NA_POVRACILO` | Čaka na povračilo | Dejanski podatki in poročilo so oddani; čaka na potrditev povračila |
+| `VRNJENO_V_POPRAVEK` | Vrnjeno v popravek | Potrjevalec je povračilo zavrnil z razlogom; zaposleni popravi dejanske podatke in poročilo |
 | `POVRNJENO` | Povrnjeno | Povračilo stroškov je potrjeno (končno stanje) |
 
 ### Dovoljeni prehodi
@@ -45,6 +46,8 @@ Ob prvem zagonu na prazni bazi naj aplikacija ustvari naslednje testne uporabnik
 | `ODDANO` | Zavrnitev predloga | Dodeljeni potrjevalec | `ZAVRNJENO` |
 | `ODOBRENO` | Vnos dejanskih podatkov in poročila | Zaposleni (avtor naloga) | `CAKA_NA_POVRACILO` |
 | `CAKA_NA_POVRACILO` | Potrditev povračila | Dodeljeni potrjevalec | `POVRNJENO` |
+| `CAKA_NA_POVRACILO` | Zavrnitev povračila z razlogom | Dodeljeni potrjevalec | `VRNJENO_V_POPRAVEK` |
+| `VRNJENO_V_POPRAVEK` | Popravek dejanskih podatkov in poročila | Zaposleni (avtor naloga) | `CAKA_NA_POVRACILO` |
 
 Vsak drug prehod (npr. potrditev povračila brez poročila ali na neodobrenem nalogu, vnos poročila na nalogu v stanju `ODDANO` ali `ZAVRNJENO`, ponovna potrditev ali zavrnitev že obdelanega naloga) mora backend zavrniti s `409 Conflict`.
 
@@ -83,7 +86,7 @@ Kot potrjevalec želim potrditi ali zavrniti predlog svojega zaposlenega, da je 
 
 Kot zaposleni želim po opravljeni poti vnesti dejanske čase, stroške in poročilo, da lahko potrjevalec potrdi povračilo.
 
-- [ ] Obrazec za vnos je na voljo samo avtorju naloga in samo za nalog s statusom `ODOBRENO`.
+- [ ] Obrazec za vnos je na voljo samo avtorju naloga in samo za nalog s statusom `ODOBRENO` (ali `VRNJENO_V_POPRAVEK`, glej US-06).
 - [ ] Vsebuje polja: **dejanski čas odhoda**, **dejanski čas vrnitve**, **znesek stroškov (EUR)** in **besedilno poročilo**.
 - [ ] Vsa polja so obvezna; besedilno poročilo ne sme biti prazno.
 - [ ] Dejanski čas vrnitve ne sme biti pred dejanskim časom odhoda (vrnitev >= odhod).
@@ -101,13 +104,23 @@ Kot potrjevalec želim pregledati poročilo in dejanske stroške ter potrditi po
 - [ ] Drug potrjevalec ali zaposleni prejme `403 Forbidden`.
 - [ ] Poskus potrditve povračila v kateremkoli drugem stanju (`ODDANO`, `ODOBRENO`, `ZAVRNJENO`, `POVRNJENO`) vrne `409 Conflict`.
 
+### US-06: Zavrnitev povračila z razlogom *(SPEC v2)*
+
+Kot potrjevalec želim zavrniti povračilo z razlogom, da zaposleni popravi dejanske podatke ali poročilo in jih ponovno odda.
+
+- [ ] Akcija **Zavrni povračilo** je na voljo samo dodeljenemu potrjevalcu in samo za nalog s statusom `CAKA_NA_POVRACILO`.
+- [ ] Razlog vračila je obvezen; prazen razlog ali razlog iz samih presledkov backend zavrne s `400 Bad Request`.
+- [ ] Po zavrnitvi je status `VRNJENO_V_POPRAVEK`; zaposleni in potrjevalec vidita razlog vračila.
+- [ ] Zaposleni (avtor naloga) lahko pri nalogu s statusom `VRNJENO_V_POPRAVEK` ponovno vnese dejanske podatke in poročilo; po oddaji je status `CAKA_NA_POVRACILO`.
+- [ ] Drug potrjevalec ali zaposleni zavrnitve povračila ne more izvesti (`403 Forbidden`).
+- [ ] Zavrnitev povračila v kateremkoli drugem stanju vrne `409 Conflict`.
+
 ## Izven obsega
 
 Naslednjih funkcionalnosti in elementov **ne** implementiraj:
 
 - nadzorne plošče s KPI karticami, števci nalogov, povzetki ali grafi;
 - izmišljeno ime, znamka, slogan ali logotip aplikacije;
-- zavrnitev povračila stroškov ali vračanje poročila v popravek;
 - urejanje ali brisanje že oddanih predlogov in poročil;
 - registracija novih uporabnikov, upravljanje oseb ali vlog v vmesniku, ponastavitev gesla;
 - priloge (računi, dokumenti), več valut, samodejni izračun dnevnic ali kilometrine;
