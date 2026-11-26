@@ -1,0 +1,203 @@
+# Cevovod, ki preveri vsak PR in vsako revizijo — enako, ponovljivo, brez človeka.
+# Faze: lint in pravila → enotski testi → kakovost → gradnja → testni deploy + funkcijski testi.
+# Ko funkcijski testi padejo, job »Komentar s posnetki« k PR doda povzetek in posnetke zaslona,
+# da jih lahko prebere človek ali agent (glej tudi analiza-neuspeha.md).
+name: CI
+
+on:
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+env:
+  JAVA_VERSION: '25'
+  NODE_VERSION: '22'
+
+jobs:
+  lint:
+    name: Lint in pravila (AGENTS.md)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Pravila projekta (grep)
+        run: scripts/preveri-pravila.sh
+      - name: ESLint (frontend)
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run lint
+      - name: Arhitekturna pravila (ArchUnit)
+        working-directory: backend
+        run: mvn -B -ntp test -Dgroups=pravila -Djacoco.skip=true
+      - name: Povzetek
+        if: always()
+        run: python3 scripts/povzetek-testov.py backend/target/surefire-reports "Pravila projekta (ArchUnit)" >> "$GITHUB_STEP_SUMMARY" || true
+
+  enotski-testi:
+    name: Enotski testi
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+      - name: mvn test
+        working-directory: backend
+        run: mvn -B -ntp test -DexcludedGroups=pravila
+      - name: Povzetek
+        if: always()
+        run: python3 scripts/povzetek-testov.py backend/target/surefire-reports "Enotski testi" >> "$GITHUB_STEP_SUMMARY" || true
+      - name: Shrani poročila
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: porocila-enotski-testi
+          path: |
+            backend/target/surefire-reports/
+            backend/target/site/jacoco/jacoco.xml
+          if-no-files-found: ignore
+
+  kakovost:
+    name: Kakovost (pokritost)
+    needs: enotski-testi
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: porocila-enotski-testi
+          path: porocila
+      - name: Prag pokritosti
+        run: python3 scripts/pokritost.py porocila/site/jacoco/jacoco.xml 70 | tee -a "$GITHUB_STEP_SUMMARY"
+
+  gradnja:
+    name: Gradnja
+    needs: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Frontend (tipi + produkcijska gradnja)
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+      - name: En artefakt (.jar z vgrajenim frontendom)
+        run: |
+          mkdir -p backend/src/main/resources/static
+          cp -r frontend/dist/. backend/src/main/resources/static/
+          mvn -B -ntp -f backend/pom.xml package -DskipTests -Djacoco.skip=true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: potni-nalogi-jar
+          path: backend/target/potni-nalogi-1.0.0.jar
+          if-no-files-found: error
+
+  testni-deploy:
+    name: Testni deploy in funkcijski testi
+    needs: [gradnja, enotski-testi]
+    runs-on: ubuntu-latest
+    environment: test
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - uses: actions/download-artifact@v4
+        with:
+          name: potni-nalogi-jar
+          path: app
+      - name: Deploy v testno okolje
+        run: |
+          mkdir -p testno-okolje
+          cd testno-okolje
+          nohup java -jar ../app/potni-nalogi-1.0.0.jar > aplikacija.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:8000/ > /dev/null && break
+            sleep 2
+          done
+          curl -sf http://localhost:8000/ | grep -q "<title>Potni nalogi</title>"
+          echo "Aplikacija teče na http://localhost:8000" >> "$GITHUB_STEP_SUMMARY"
+      - name: Smoke test (prijava prek API)
+        run: |
+          curl -sf -X POST http://localhost:8000/api/auth/login \
+            -H 'Content-Type: application/json' \
+            -d '{"email":"ana.novak@podjetje.si","geslo":"Geslo123!"}' | grep -q '"vloga":"ZAPOSLENI"'
+      - name: Namesti Playwright
+        working-directory: e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Funkcijski testi (scenariji iz SPEC.md)
+        working-directory: e2e
+        run: npx playwright test
+      - name: Povzetek funkcijskih testov
+        if: always()
+        working-directory: e2e
+        run: |
+          if [ -f rezultati/rezultati.json ]; then
+            node orodja/povzetek.mjs rezultati/rezultati.json rezultati/povzetek.md rezultati/posnetki.txt >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Shrani rezultate, posnetke in dnevnik
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: funkcijski-testi
+          path: |
+            e2e/rezultati/
+            testno-okolje/aplikacija.log
+          if-no-files-found: ignore
+
+  komentar:
+    name: Komentar s posnetki
+    needs: testni-deploy
+    if: always() && github.event_name == 'pull_request' && needs.testni-deploy.result == 'failure'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write        # posnetke shrani v vejo ci-posnetki, da se prikažejo v komentarju
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: funkcijski-testi
+          path: ft
+      - name: Objavi povzetek in posnetke v PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: scripts/komentar-posnetki.sh ft "$PR" "$SHA"

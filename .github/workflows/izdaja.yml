@@ -1,0 +1,87 @@
+# Po mergu v main: isti cevovod kot za PR → paket dokazov → produkcija.
+# Job »Produkcija« teče v okolju »production«, ki ima v nastavitvah repozitorija
+# obvezne odobritelje in prepoved samoodobritve. Brez klika »Approve and deploy« se ne zgodi nič.
+name: Izdaja
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: izdaja
+  cancel-in-progress: false
+
+jobs:
+  preverjanje:
+    name: Preverjanje
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: write
+      pull-requests: write
+
+  paket-dokazov:
+    name: Paket dokazov
+    needs: preverjanje
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          path: artefakti
+      - name: Pripravi paket dokazov
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/paket-dokazov.sh artefakti | tee paket-dokazov.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paket-dokazov
+          path: paket-dokazov.md
+
+  produkcija:
+    name: Produkcija
+    needs: paket-dokazov
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: write   # oznaka izdaje (točka za povratek)
+      packages: write   # slika v GitHub Container Registry
+    env:
+      DEPLOY_HOOK_URL: ${{ secrets.DEPLOY_HOOK_URL }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: potni-nalogi-jar
+          path: app
+      - name: Zgradi in objavi sliko
+        run: |
+          SLIKA=$(echo "ghcr.io/${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')
+          echo "${{ github.token }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker build -f Dockerfile -t "$SLIKA:${GITHUB_SHA::7}" -t "$SLIKA:produkcija" app
+          docker push "$SLIKA:${GITHUB_SHA::7}"
+          docker push "$SLIKA:produkcija"
+          echo "SLIKA=$SLIKA" >> "$GITHUB_ENV"
+      - name: Sproži deploy na strežniku
+        if: env.DEPLOY_HOOK_URL != ''
+        run: curl -fsS -X POST "$DEPLOY_HOOK_URL"
+      - name: Označi izdajo
+        run: |
+          git tag "izdaja-${{ github.run_number }}"
+          git push origin "izdaja-${{ github.run_number }}"
+      - name: Povzetek
+        run: |
+          {
+            echo "### Izdaja izdaja-${{ github.run_number }}"
+            echo "- Slika: \`${SLIKA}:${GITHUB_SHA::7}\`"
+            echo "- Odobril: ${{ github.triggering_actor }} (glej zgodovino odobritev okolja production)"
+            if [ -n "$DEPLOY_HOOK_URL" ]; then echo "- Deploy sprožen prek DEPLOY_HOOK_URL"; else echo "- DEPLOY_HOOK_URL ni nastavljen: slika je objavljena, strežnik ni posodobljen"; fi
+          } >> "$GITHUB_STEP_SUMMARY"
