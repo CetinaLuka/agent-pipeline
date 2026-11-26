@@ -9,7 +9,7 @@ permissions:
   pull-requests: read
 # Privzeto Copilot. Za Claude ali Codex zamenjaj z »engine: claude« ali »engine: codex«
 # in nastavi ustrezni API ključ (glej DEMO.md).
-engine: copilot
+engine: claude
 tools:
   github:
     toolsets: [default]

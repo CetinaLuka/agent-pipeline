@@ -1,6 +1,7 @@
 # Po mergu v main: isti cevovod kot za PR → paket dokazov → produkcija.
-# Job »Produkcija« teče v okolju »production«, ki ima v nastavitvah repozitorija
-# obvezne odobritelje in prepoved samoodobritve. Brez klika »Approve and deploy« se ne zgodi nič.
+# Job »Produkcija« teče v okolju »production«, ki ima v nastavitvah repozitorija obvezne
+# odobritelje. Brez klika »Approve and deploy« se ne zgodi nič. Po odobritvi slika dobi oznako
+# :produkcija v GitHub Container Registry; strežnik (npr. Portainer) jo potegne sam ali ročno.
 name: Izdaja
 
 on:
@@ -54,8 +55,6 @@ jobs:
     permissions:
       contents: write   # oznaka izdaje (točka za povratek)
       packages: write   # slika v GitHub Container Registry
-    env:
-      DEPLOY_HOOK_URL: ${{ secrets.DEPLOY_HOOK_URL }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
@@ -70,9 +69,6 @@ jobs:
           docker push "$SLIKA:${GITHUB_SHA::7}"
           docker push "$SLIKA:produkcija"
           echo "SLIKA=$SLIKA" >> "$GITHUB_ENV"
-      - name: Sproži deploy na strežniku
-        if: env.DEPLOY_HOOK_URL != ''
-        run: curl -fsS -X POST "$DEPLOY_HOOK_URL"
       - name: Označi izdajo
         run: |
           git tag "izdaja-${{ github.run_number }}"
@@ -82,6 +78,6 @@ jobs:
           {
             echo "### Izdaja izdaja-${{ github.run_number }}"
             echo "- Slika: \`${SLIKA}:${GITHUB_SHA::7}\`"
-            echo "- Odobril: ${{ github.triggering_actor }} (glej zgodovino odobritev okolja production)"
-            if [ -n "$DEPLOY_HOOK_URL" ]; then echo "- Deploy sprožen prek DEPLOY_HOOK_URL"; else echo "- DEPLOY_HOOK_URL ni nastavljen: slika je objavljena, strežnik ni posodobljen"; fi
+            echo "- Odobritev: glej zgodovino okolja production"
+            echo "- Strežnik: potegni sliko \`${SLIKA}:produkcija\` (Portainer ročno ali Watchtower)"
           } >> "$GITHUB_STEP_SUMMARY"

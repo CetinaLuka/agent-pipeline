@@ -11,7 +11,7 @@ permissions:
   actions: read
   pull-requests: read
 # Privzeto Copilot. Za Claude ali Codex zamenjaj z »engine: claude« ali »engine: codex« (glej DEMO.md).
-engine: copilot
+engine: claude
 tools:
   github:
     toolsets: [default, actions]

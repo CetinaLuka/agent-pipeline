@@ -11,66 +11,43 @@ vnaprej, da je demo ponovljiv. Lahko jih nadomestiš z živim agentom (glej kone
 | `demo-r2` | popravljen vmesnik | ✓ vse zeleno, a povračilo lahko zavrne **katerikoli** potrjevalec, ne le Anin (Marko) |
 | `demo-r3` | `najdiZaPotrjevalca()` + test za drugega potrjevalca | ✓ zeleno in skladnost ✓ |
 
-## 1. Nov repozitorij
+## Hitri začetek (repozitorij `agent-pipeline`)
 
+**1. Na GitHubu, preden karkoli pushneš** (prvi push na `main` zažene izdajo)
+- ustvari **prazen javni** repozitorij `agent-pipeline` (brez README);
+- *Settings → Environments → New environment* `production` → *Required reviewers*: ti
+  (*Prevent self-review* pusti izklopljen, sicer se sam ne moreš odobriti);
+- *Issues → Labels*: `skladnost-ok`, `skladnost-ni-ok`, `agent-popravlja`.
+
+**2. Lokalno, v razpakirani mapi**
 ```bash
-unzip potni-nalogi-demo.zip && cd potni-nalogi
-gh repo create potni-nalogi-demo --public --source . --remote origin   # ali --private (glej opombo)
+cd agent-pipeline
+# v .github/CODEOWNERS zamenjaj @LASTNIK s svojim uporabniškim imenom
+# model je nastavljen na Claude (engine: claude); za Codex zamenjaj v obeh .md datotekah
+gh extension install github/gh-aw
+gh aw compile
+git add -A && git commit -m "Agentna koraka: prevedeno z gh aw compile"
+git remote add origin https://github.com/<uporabnik>/agent-pipeline.git
 git push -u origin main
 git push origin --tags
+gh secret set ANTHROPIC_API_KEY
 ```
 
-> **Opomba o planu:** na planih Free, Pro in Team so *obvezni odobritelji* okolja na voljo samo v
-> **javnih** repozitorijih. Za zasebni repozitorij potrebuješ Enterprise (ali organizacijski plan, ki to podpira).
+**3. Počakaj na prvi zagon** *CI* in *Izdaja* na `main`. Job *Produkcija* čaka na odobritev - odobri ali zavrni.
+Če kaj pade (posebej Java ali `gh aw compile`), pošlji izpis.
 
-Prvi push na `main` sproži workflow **Izdaja**. Ker okolje `production` še ni zaščiteno, ga v koraku 2
-nastavi, preden se zažene job *Produkcija* (ali ga ob prvem zagonu prekliči).
+Testno okolje za PR teče začasno v GitHubovem runnerju - ne potrebuje strežnika ne nastavitev.
+Po odobritvi produkcije slika dobi oznako `ghcr.io/<uporabnik>/agent-pipeline:produkcija`; strežnik
+(Portainer) jo potegne ročno ali z Watchtowerjem. Paket v GHCR nastavi na javen ali Portainerju dodaj
+dostop do registra.
 
-## 2. Nastavitve repozitorija
+**Neobvezno:** ruleset za `main` z obveznimi preverjanji (imena jobov se pokažejo po prvem zagonu, dodaj
+tudi *Vrata skladnosti*), SonarQube Cloud (`SONAR_TOKEN`, `SONAR_ORGANIZATION`, `SONAR_PROJECT_KEY`),
+samodejni popravek (glej spodaj). Brez tega demo deluje.
 
-1. **Settings → Environments → New environment `production`**
-   - *Required reviewers*: ti in/ali kolega
-   - *Prevent self-review*: vklopi **samo**, če merge naredi nekdo drug kot tisti, ki odobri (sicer se sam ne moreš odobriti)
-   - *Deployment branches and tags*: `main`
-   - (neobvezno) skrivnost `DEPLOY_HOOK_URL` - npr. Render/Railway »deploy hook«; brez nje se slika samo objavi v GHCR
-2. Okolje `test` se ustvari samo ob prvem zagonu CI.
-3. **Oznake** (Issues → Labels): `skladnost-ok`, `skladnost-ni-ok`, `agent-popravlja`.
-4. **`.github/CODEOWNERS`**: zamenjaj `@LASTNIK` s svojim uporabniškim imenom.
-5. **Settings → Rules → Rulesets → New branch ruleset** za `main`:
-   *Require a pull request* (+ *Require review from Code Owners*), *Require status checks*: `Lint in pravila (AGENTS.md)`,
-   `Enotski testi`, `Pokritost testov (JaCoCo)`, `Kakovost kode (SonarQube)`, `Gradnja`,
-   `Testni deploy in funkcijski testi` in **`Vrata skladnosti`** (commit status, ki ga nastavi `vrata-skladnosti.yml`).
-   Ker so to nastavitve repozitorija, jih agent s spremembo datoteke v PR ne more izklopiti.
-6. **SonarQube Cloud (neobvezno):** na sonarcloud.io uvozi repozitorij (za javne je brezplačno), izklopi
-   *Automatic Analysis*, nato v GitHubu nastavi skrivnost `SONAR_TOKEN` in spremenljivki `SONAR_ORGANIZATION`
-   ter `SONAR_PROJECT_KEY`. Brez žetona se job uspešno preskoči.
-
-## 3. Agentna koraka (GitHub Agentic Workflows)
-
-```bash
-gh extension install github/gh-aw
-```
-
-Izberi model v obeh datotekah `.github/workflows/*.md` (vrstica `engine:`) in nastavi skrivnost:
-
-| engine | skrivnost |
-|---|---|
-| `copilot` (privzeto) | `COPILOT_GITHUB_TOKEN` (osebni žeton z dovoljenjem za Copilot) |
-| `claude` | `ANTHROPIC_API_KEY` |
-| `codex` | `OPENAI_API_KEY` |
-
-```bash
-gh secret set ANTHROPIC_API_KEY        # primer za claude
-gh aw compile                          # ustvari *.lock.yml poleg *.md
-git add .github/workflows && git commit -m "Agentna koraka (gh-aw)" && git push
-```
-
-Ime `name: Skladnost s specifikacijo` v frontmatterju mora ostati, ker se nanj sklicuje `vrata-skladnosti.yml`
-(`workflow_run`). Po `gh aw compile` preveri, da se v `.lock.yml` workflow imenuje enako.
-
-Če `gh aw compile` javi napako (sintaksa se med različicami spreminja), jo popravi po sporočilu -
-najpogosteje pri `workflow_run` (npr. dodaj `branches:`) ali `add-comment.target`. Pomoč: `gh aw compile --help`
-in https://github.github.com/gh-aw/.
+Ime `name: Skladnost s specifikacijo` v frontmatterju naj ostane, ker se nanj sklicuje `vrata-skladnosti.yml`.
+Če `gh aw compile` javi napako (sintaksa se med različicami spreminja), jo popravi po sporočilu ali
+https://github.github.com/gh-aw/.
 
 ## 4. Potek dema (in kateri posnetek za kateri slajd)
 
