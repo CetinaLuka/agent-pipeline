@@ -36,10 +36,20 @@ gh secret set ANTHROPIC_API_KEY
 **3. Počakaj na prvi zagon** *CI* in *Izdaja* na `main`. Job *Produkcija* čaka na odobritev - odobri ali zavrni.
 Če kaj pade (posebej Java ali `gh aw compile`), pošlji izpis.
 
-Testno okolje za PR teče začasno v GitHubovem runnerju - ne potrebuje strežnika ne nastavitev.
-Po odobritvi produkcije slika dobi oznako `ghcr.io/<uporabnik>/agent-pipeline:produkcija`; strežnik
-(Portainer) jo potegne ročno ali z Watchtowerjem. Paket v GHCR nastavi na javen ali Portainerju dodaj
-dostop do registra.
+**Deploy na Portainer** (kot v tvojih drugih repozitorijih):
+```bash
+gh secret set DOCKERHUB_USERNAME
+gh secret set DOCKERHUB_TOKEN
+gh secret set PORTAINER_URL
+gh secret set PORTAINER_TOKEN
+gh variable set TEST_URL --body https://test-deploy.cetina.si        # samo za prikaz v GitHubu
+gh variable set PRODUKCIJA_URL --body https://<produkcijski-naslov>
+# neobvezno (privzeto): PORTAINER_ENDPOINT=3, TEST_PORT=8081, PRODUKCIJA_PORT=8080
+```
+- PR: testi v brskalniku tečejo v runnerju; ko uspejo, se PR deploya na stack `agent-pipeline-test` (port 8081).
+- Po mergu in kliku »Odobri«: stack `agent-pipeline-prod` (port 8080).
+- V Nginx Proxy Managerju ročno usmeri testni in produkcijski naslov na ta dva porta.
+- Brez `PORTAINER_TOKEN` se deploy preskoči, vse ostalo deluje.
 
 **Neobvezno:** ruleset za `main` z obveznimi preverjanji (imena jobov se pokažejo po prvem zagonu, dodaj
 tudi *Vrata skladnosti*), SonarQube Cloud (`SONAR_TOKEN`, `SONAR_ORGANIZATION`, `SONAR_PROJECT_KEY`),

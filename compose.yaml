@@ -1,0 +1,13 @@
+# Stack za Portainer (testni in produkcijski). IMAGE_TAG in PORT nastavi cevovod.
+# Javni naslov (npr. test-deploy.cetina.si) nastaviš v Nginx Proxy Managerju na ta port.
+services:
+  potni-nalogi:
+    image: ${IMAGE_TAG}
+    restart: unless-stopped
+    ports:
+      - "${PORT:-8080}:8000"
+    volumes:
+      - podatki:/app/data
+
+volumes:
+  podatki:

@@ -46,8 +46,8 @@ Podatkovna baza se ustvari ob prvem zagonu v `backend/data/` in se ohrani med po
 
 ## Cevovod CI/CD
 
-- `.github/workflows/ci.yml` - za vsak PR: lint in pravila (ESLint, ArchUnit, `scripts/preveri-pravila.sh`), enotski testi, kakovost (pokritost ≥ 70 %), gradnja enega `.jar` z vgrajenim frontendom, testni deploy in funkcijski testi v brskalniku (`e2e/`). Ob padcu funkcijskih testov k PR doda komentar s posnetki zaslona.
-- `.github/workflows/izdaja.yml` - po mergu v `main`: isti cevovod, paket dokazov in produkcija, ki čaka na odobritev v okolju `production` in nato objavi sliko `:produkcija` v GHCR.
+- `.github/workflows/ci.yml` - za vsak PR: lint in pravila (ESLint, ArchUnit, `scripts/preveri-pravila.sh`), enotski testi, kakovost (pokritost ≥ 70 %), gradnja enega `.jar` z vgrajenim frontendom, testni deploy in funkcijski testi v brskalniku (`e2e/`). Ob padcu funkcijskih testov k PR doda komentar s posnetki zaslona; ko uspejo, PR deploya na testni stack v Portainerju.
+- `.github/workflows/izdaja.yml` - po mergu v `main`: isti cevovod, paket dokazov in produkcija, ki čaka na odobritev v okolju `production` in nato deploya stack na Portainer (`compose.yaml`).
 - `.github/workflows/skladnost-s-specifikacijo.md`, `analiza-neuspeha.md` - agentna koraka (GitHub Agentic Workflows); pred uporabo ju prevedi z `gh aw compile`.
 
 ## Funkcijski testi lokalno

@@ -218,6 +218,68 @@ jobs:
             testno-okolje/aplikacija.log
           if-no-files-found: ignore
 
+  deploy-test:
+    name: Deploy v testno okolje (Portainer)
+    needs: testni-deploy
+    runs-on: ubuntu-latest
+    environment:
+      name: test
+      url: ${{ vars.TEST_URL }}
+    # En fiksen testni stack: deployi tečejo drug za drugim, zadnji uspešen PR je na testnem naslovu.
+    concurrency:
+      group: testno-okolje
+      cancel-in-progress: false
+    env:
+      PORTAINER_TOKEN: ${{ secrets.PORTAINER_TOKEN }}
+    steps:
+      - name: Brez PORTAINER_TOKEN preskoči
+        if: env.PORTAINER_TOKEN == ''
+        run: |
+          echo "### Deploy v testno okolje: preskočeno (ni nastavljen PORTAINER_TOKEN)" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@v5
+        if: env.PORTAINER_TOKEN != ''
+      - uses: actions/download-artifact@v4
+        if: env.PORTAINER_TOKEN != ''
+        with:
+          name: potni-nalogi-jar
+          path: app
+      - uses: docker/setup-buildx-action@v3
+        if: env.PORTAINER_TOKEN != ''
+      - uses: docker/login-action@v3
+        if: env.PORTAINER_TOKEN != ''
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Zgradi in objavi sliko
+        if: env.PORTAINER_TOKEN != ''
+        uses: docker/build-push-action@v6
+        with:
+          context: app
+          file: Dockerfile
+          push: true
+          tags: |
+            ${{ secrets.DOCKERHUB_USERNAME }}/agent-pipeline:sha-${{ github.sha }}
+            ${{ secrets.DOCKERHUB_USERNAME }}/agent-pipeline:test
+      - name: Deploy na Portainer (testni stack)
+        if: env.PORTAINER_TOKEN != ''
+        uses: cssnr/portainer-stack-deploy-action@v1
+        with:
+          url: ${{ secrets.PORTAINER_URL }}
+          token: ${{ secrets.PORTAINER_TOKEN }}
+          name: agent-pipeline-test
+          file: compose.yaml
+          endpoint: ${{ vars.PORTAINER_ENDPOINT || '3' }}
+          type: file
+          standalone: true
+          pull: true
+          env_data: |
+            IMAGE_TAG: ${{ secrets.DOCKERHUB_USERNAME }}/agent-pipeline:sha-${{ github.sha }}
+            PORT: ${{ vars.TEST_PORT || '8081' }}
+      - name: Povzetek
+        if: env.PORTAINER_TOKEN != ''
+        run: |
+          echo "### Testno okolje: revizija ${GITHUB_SHA::7} deployana na ${{ vars.TEST_URL || 'testni stack' }}" >> "$GITHUB_STEP_SUMMARY"
+
   komentar:
     name: Komentar s posnetki
     needs: testni-deploy
