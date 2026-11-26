@@ -1,5 +1,5 @@
 # Cevovod in skripte, ki ga sestavljajo, sme spremeniti samo lastnik.
 # V nastavitvah veje main vklopi »Require review from Code Owners«.
-# Zamenjaj LASTNIK s svojim GitHub uporabniškim imenom ali ekipo (npr. @org/platforma).
-/.github/   @LASTNIK
-/scripts/   @LASTNIK
+# Lastnik: CetinaLuka.
+/.github/   @CetinaLuka
+/scripts/   @CetinaLuka

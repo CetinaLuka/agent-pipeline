@@ -22,12 +22,12 @@ vnaprej, da je demo ponovljiv. Lahko jih nadomestiš z živim agentom (glej kone
 **2. Lokalno, v razpakirani mapi**
 ```bash
 cd agent-pipeline
-# v .github/CODEOWNERS zamenjaj @LASTNIK s svojim uporabniškim imenom
+# .github/CODEOWNERS je že nastavljen na @CetinaLuka
 # model je nastavljen na Claude (engine: claude); za Codex zamenjaj v obeh .md datotekah
 gh extension install github/gh-aw
 gh aw compile
 git add -A && git commit -m "Agentna koraka: prevedeno z gh aw compile"
-git remote add origin https://github.com/<uporabnik>/agent-pipeline.git
+git remote add origin https://github.com/CetinaLuka/agent-pipeline.git
 git push -u origin main
 git push origin --tags
 gh secret set ANTHROPIC_API_KEY
