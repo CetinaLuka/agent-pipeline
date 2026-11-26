@@ -20,6 +20,7 @@ export default defineConfig({
     baseURL: process.env.BASE_URL ?? 'http://localhost:8000',
     locale: 'sl-SI',
     timezoneId: 'Europe/Ljubljana',
+    actionTimeout: 10_000,
     screenshot: 'only-on-failure',
     trace: 'retain-on-failure',
     ...devices['Desktop Chrome'],

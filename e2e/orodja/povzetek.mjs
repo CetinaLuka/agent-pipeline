@@ -14,8 +14,11 @@ const obisci = (suite, pot = []) => {
   for (const spec of suite.specs ?? []) {
     for (const t of spec.tests ?? []) {
       const r = t.results.at(-1) ?? {};
+      const napake = (r.errors ?? []).length ? r.errors : r.error ? [r.error] : [];
+      // najbolj povedna je napaka, ki ima mesto v kodi testa (ne splošni »timeout«)
+      const napaka = napake.find((e) => e.location) ?? napake[0];
       testi.push({ naslov: spec.title, datoteka: spec.file, vrstica: spec.line, status: r.status ?? t.status,
-        napaka: r.error, priloge: r.attachments ?? [] });
+        napaka, priloge: r.attachments ?? [] });
     }
   }
 };
@@ -30,7 +33,7 @@ if (padli.length === 0) {
 } else {
   for (const t of padli) {
     vrstice.push('', `#### ✗ ${t.naslov}`, `Datoteka: \`e2e/testi/${t.datoteka}:${t.vrstica}\``);
-    const sporocilo = brezAnsi(t.napaka?.message).split('\n').filter(Boolean).slice(0, 12).join('\n');
+    const sporocilo = brezAnsi(t.napaka?.message).split('\n').filter(Boolean).slice(0, 14).join('\n');
     if (sporocilo) vrstice.push('', '```text', sporocilo, '```');
     const mesto = t.napaka?.location;
     if (mesto) vrstice.push(`Mesto napake: \`${path.relative(process.cwd(), mesto.file)}:${mesto.line}\``);
