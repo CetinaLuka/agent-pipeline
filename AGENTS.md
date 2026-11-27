@@ -39,9 +39,10 @@ Navodila za razvoj aplikacije za upravljanje potnih nalogov. Veljajo za vsako sp
 
 ## Cevovod (CI/CD)
 
-- Vsaka sprememba gre prek pull requesta. Cevovod `CI` zažene: lint in pravila → enotski testi → kakovost (pokritost vrstic ≥ 70 %) → gradnja → testni deploy in funkcijski testi.
+- Vsaka sprememba gre prek pull requesta. Cevovod `CI` zažene: lint in pravila → enotski testi → pokritost (vrstice ≥ 70 %) → kakovost kode (SonarQube quality gate) → gradnja → testni deploy in funkcijski testi → paket dokazov (komentar k PR).
 - Ko cevovod pade, k PR-ju pride komentar s povzetkom, mestom napake in posnetkom zaslona ter analiza neuspeha. Preberi ju in popravi **kodo**; test spremeni samo, če nasprotuje `SPEC.md`.
-- Agent za pregled skladnosti preveri spremembo glede na kriterije v `SPEC.md`. Ocene ✗ in NEPREVERJENO odpravi v naslednji reviziji.
+- Agent za pregled skladnosti preveri spremembo glede na kriterije v `SPEC.md` in PR označi s `skladnost-ok` ali `skladnost-ni-ok`. Pravilo *Vrata skladnosti* to uporabi pri odločitvi o mergu. Ocene ✗ in NEPREVERJENO odpravi v naslednji reviziji.
+- Če ima PR oznako `agent-popravlja`, se po padcu CI samodejno zažene agent za popravek (največ 3 poskusi).
 - V opisu PR navedi zgodbo (US-xx), kriterije, kaj je preverjeno in kaj je NEPREVERJENO.
 - Produkcijsko izdajo po mergu odobri človek. Agent ne izvaja deploya.
 
