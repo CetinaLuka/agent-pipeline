@@ -182,8 +182,12 @@ jobs:
           mkdir -p testno-okolje
           cd testno-okolje
           nohup java -jar ../app/potni-nalogi-1.0.0.jar > aplikacija.log 2>&1 &
+          # Spletni strežnik odgovori, preden ApplicationRunner ustvari testne uporabnike,
+          # zato čakamo na uspešno prijavo, ne samo na prvo stran.
           for i in $(seq 1 60); do
-            curl -sf http://localhost:8000/ > /dev/null && break
+            curl -sf -o /dev/null -X POST http://localhost:8000/api/auth/login \
+              -H 'Content-Type: application/json' \
+              -d '{"email":"ana.novak@podjetje.si","geslo":"Geslo123!"}' && break
             sleep 2
           done
           curl -sf http://localhost:8000/ | grep -q "<title>Potni nalogi</title>"
@@ -192,7 +196,8 @@ jobs:
         run: |
           curl -sf -X POST http://localhost:8000/api/auth/login \
             -H 'Content-Type: application/json' \
-            -d '{"email":"ana.novak@podjetje.si","geslo":"Geslo123!"}' | grep -q '"vloga":"ZAPOSLENI"'
+            -d '{"email":"ana.novak@podjetje.si","geslo":"Geslo123!"}' | grep -q '"vloga":"ZAPOSLENI"' \
+            || { echo "::error::Prijava ne deluje. Zadnje vrstice dnevnika aplikacije:"; tail -n 60 testno-okolje/aplikacija.log; exit 1; }
       - name: Namesti Playwright
         working-directory: e2e
         run: |
