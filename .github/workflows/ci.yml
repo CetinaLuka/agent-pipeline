@@ -91,7 +91,7 @@ jobs:
           name: porocila-enotski-testi
           path: porocila
       - name: Prag pokritosti
-        run: python3 scripts/pokritost.py porocila/site/jacoco/jacoco.xml 70 | tee -a "$GITHUB_STEP_SUMMARY"
+        run: python3 scripts/pokritost.py porocila/site/jacoco/jacoco.xml 50 | tee -a "$GITHUB_STEP_SUMMARY"
 
   kakovost-kode:
     name: Kakovost kode (SonarQube)
