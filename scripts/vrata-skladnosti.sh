@@ -30,14 +30,14 @@ stanje() {  # stanje <success|failure|pending> <kratek opis> <podrobnosti>
 case "$DOGODEK" in
   pull_request/opened|pull_request/synchronize|pull_request/reopened)
     for o in skladnost-ok skladnost-ni-ok; do gh pr edit "$PR" --remove-label "$o" >/dev/null 2>&1 || true; done
-    stanje pending "Čakam na pregled skladnosti agenta" "Nova revizija ${SHA::7}." ;;
+    stanje pending "Čakam na agentni pregled" "Nova revizija ${SHA::7}." ;;
 esac
 
 oznake=" $(echo "$podatki" | jq -r '[.labels[].name] | join(" ")') "
 [[ "$oznake" == *" skladnost-ni-ok "* ]] && \
-  stanje failure "Agent: ni skladno s SPEC.md" "Glej komentar »Skladnost s SPEC.md«. Človek lahko presojo preglasi z oznako skladnost-ok."
+  stanje failure "Agent: ni skladno s SPEC.md" "Glej komentar »Agentni pregled«. Človek lahko presojo preglasi z oznako skladnost-ok."
 [[ "$oznake" != *" skladnost-ok "* ]] && \
-  stanje pending "Čakam na pregled skladnosti agenta" "Oznake skladnost-ok še ni."
+  stanje pending "Čakam na agentni pregled" "Oznake skladnost-ok še ni."
 
 # Kdo je dodal oznako? Človek lahko presojo agenta preglasi - to je zavestna odločitev, zato jo zabeležimo.
 kdo=$(gh api "repos/${GITHUB_REPOSITORY}/issues/${PR}/events" --paginate \

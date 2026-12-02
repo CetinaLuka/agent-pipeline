@@ -1,11 +1,11 @@
 # »Agent presodi, pravilo odloči.«
-# Agent za pregled skladnosti (skladnost-s-specifikacijo.md) PR označi z oznako skladnost-ok ali
+# Agentni pregled (agentni-pregled.md) PR označi z oznako skladnost-ok ali
 # skladnost-ni-ok. Ta workflow je deterministično pravilo, ki presojo uporabi kot vrata: na reviziji
 # nastavi stanje (commit status) »Vrata skladnosti«. V rulesetu za main ga nastavi kot obvezno preverjanje.
 # Pravila (pragove) nastavlja ekipa v scripts/vrata-skladnosti.sh - kot pri quality gatu.
 #
 # Zakaj tudi workflow_run: oznake, ki jih doda agent z GITHUB_TOKEN, ne sprožijo novih workflowov.
-# Zato vrata ponovno izračunamo, ko se pregled skladnosti konča.
+# Zato vrata ponovno izračunamo, ko se agentni pregled konča.
 name: Vrata skladnosti
 
 on:
@@ -14,7 +14,7 @@ on:
   pull_request_review:
     types: [submitted, dismissed]
   workflow_run:
-    workflows: ["Skladnost s specifikacijo"]   # ime iz frontmatterja skladnost-s-specifikacijo.md
+    workflows: ["Agentni pregled"]   # ime iz frontmatterja agentni-pregled.md
     types: [completed]
 
 permissions:

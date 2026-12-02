@@ -1,5 +1,7 @@
 # Demo: cevovod in avtonomija agentov (Luka Četina)
 
+> Za demo na delavnici glej **[DEMO-DELAVNICA.md](DEMO-DELAVNICA.md)**.
+
 Repozitorij vsebuje aplikacijo Potni nalogi (Alenova različica z AGENTS.md, SPEC.md in PLAN.md),
 cevovod CI/CD in tri pripravljene revizije »agentove« spremembe US-06. Revizije so pripravljene
 vnaprej, da je demo ponovljiv. Lahko jih nadomestiš z živim agentom (glej konec).
@@ -61,7 +63,7 @@ deluje normalno. Za pregled kode lahko vklopiš še vgrajeni **Copilot code revi
 tudi *Vrata skladnosti*), SonarQube Cloud (`SONAR_TOKEN`, `SONAR_ORGANIZATION`, `SONAR_PROJECT_KEY`),
 samodejni popravek (glej spodaj). Brez tega demo deluje.
 
-Ime `name: Skladnost s specifikacijo` v frontmatterju naj ostane, ker se nanj sklicuje `vrata-skladnosti.yml`.
+Ime `name: Agentni pregled` v frontmatterju naj ostane, ker se nanj sklicuje `vrata-skladnosti.yml`.
 Če `gh aw compile` javi napako (sintaksa se med različicami spreminja), jo popravi po sporočilu ali
 https://github.github.com/gh-aw/.
 
@@ -84,7 +86,7 @@ komentar »🔎 Analiza neuspeha«. 📸 oba komentarja. Komentar »📦 Paket d
 ```bash
 git push origin demo-r2:refs/heads/us-06-zavrnitev-povracila
 ```
-📸 seznam preverjanj v PR (vse ✓) in komentar »🤖 Skladnost s SPEC.md« z ✗ pri »samo dodeljeni potrjevalec«
+📸 seznam preverjanj v PR (vse ✓) in komentar »🤖 Agentni pregled« z ✗ pri »samo dodeljeni potrjevalec«
 in oznaka `skladnost-ni-ok` → *Vrata skladnosti* ✗. Pozor: pregled skladnosti teče ob vsaki reviziji, zato se lahko
 ugotovitev pojavi že pri r1. V nastopu pokaži komentar pri r2.
 
@@ -99,25 +101,19 @@ spreminja `SecurityConfig.java` in podatkovni model. To je namerno: pravilo ekip
 **Izdaja (slajda 14 in 15).** Merge PR → workflow *Izdaja*: Preverjanje → Paket dokazov → Produkcija ⏸.
 📸 povzetek joba *Paket dokazov* in zaslon *Review deployments*. V živo klikni **Approve and deploy**.
 
-## 5. Zanka brez človeka (`samodejni-popravek.yml`)
+## 5. Zanka popravkov (`samodejni-popravek.yml`)
 
-Ko CI na PR z oznako `agent-popravlja` pade, workflow v tvojem imenu objavi komentar `@codex …`
-(ali `@copilot …`). Agent teče v oblaku ponudnika na tvoji naročnini (ChatGPT Plus / Copilot), prebere
-komentarje cevovoda, popravi kodo in pushne na vejo PR, kar spet sproži CI. Po 3 poskusih se zanka ustavi.
-Tvoj računalnik ne rabi biti prižgan.
+Ko CI na PR z oznako `agent-popravlja` pade, workflow v tvojem imenu objavi komentar `@copilot …`
+s številko poskusa. Copilot coding agent teče v GitHubovem oblaku, prebere »Izid za agenta«, popravi kodo
+in pushne na vejo PR, kar spet sproži CI (star zagon se prekliče). Po 3 poskusih se zanka ustavi.
 
-Nastavitev:
-1. **Codex:** na chatgpt.com/codex poveži GitHub in ustvari okolje za `CetinaLuka/agent-pipeline`
-   (Java 25, Node 22). V nastavitvah Codexa dovoli push na veje.
-2. **Žeton za komentar:** fine-grained PAT (samo ta repozitorij; *Pull requests* in *Issues*: Read and write):
-   `gh secret set AGENT_KOMENTAR_TOKEN`. Komentar mora biti tvoj - omemba iz github-actions[bot] agenta ne sproži.
-3. Neobvezno: `gh variable set AGENT_ZA_POPRAVKE --body copilot` za Copilot namesto Codexa.
-4. Na PR dodaj oznako `agent-popravlja`.
+Nastavitev: glej [DEMO-DELAVNICA.md](DEMO-DELAVNICA.md), razdelek »Enkratna nastavitev«.
 
-Ker agent pusha sam, zaščita cevovoda velja ob mergu: CODEOWNERS za `.github/` in `scripts/` ter
-*Vrata skladnosti* (občutljive spremembe zahtevajo človeka).
+Ker agent pusha sam, zaščita velja ob vsakem PR: *Zaščita cevovoda* (pull_request_target, iz glavne veje)
+zavrne spremembe `.github/` in `scripts/` brez lastnika, *Vrata skladnosti* pa pri občutljivih
+spremembah zahtevajo človeka.
 
-**Ročno namesto samodejno:** odstrani oznako in sam napiši na PR `@codex Preberi komentarje cevovoda in popravi kodo po SPEC.md`.
+**Ročno namesto samodejno:** odstrani oznako in sam napiši na PR `@copilot Preberi »Izid za agenta« in popravi kodo po SPEC.md`.
 
 ## 6. Z živim agentom namesto pripravljenih revizij
 
@@ -132,10 +128,12 @@ zato za nastop priporočam pripravljene revizije in živega agenta kot dodatek.
 |---|---|
 | `.github/workflows/ci.yml` | cevovod za PR (in za izdajo prek `workflow_call`) |
 | `.github/workflows/izdaja.yml` | merge v main → paket dokazov → produkcija z odobritvijo |
-| `.github/workflows/skladnost-s-specifikacijo.md` | agent: kriteriji iz SPEC.md ✓/✗/NEPREVERJENO |
+| `.github/workflows/agentni-pregled.md` | agent: pregled kode in kriteriji iz SPEC.md ✓/✗/NEPREVERJENO |
+| `.github/workflows/zascita-cevovoda.yml` | cevovod in pravila spreminja samo lastnik (pull_request_target) |
+| `demo.sh` | demo na delavnici, en ukaz na korak - glej `docs/DEMO-DELAVNICA.md` |
 | `.github/workflows/analiza-neuspeha.md` | agent: zakaj je CI padel in kaj popraviti |
 | `.github/workflows/vrata-skladnosti.yml` + `scripts/vrata-skladnosti.sh` | pravilo ekipe nad agentovo presojo |
-| `.github/workflows/samodejni-popravek.yml` | po padcu CI v tvojem imenu sproži `@codex` (ali `@copilot`), največ 3 krat |
+| `.github/workflows/samodejni-popravek.yml` | po padcu CI v tvojem imenu sproži `@copilot`, največ 3 poskusi |
 | `scripts/paket-dokazov.sh` | paket dokazov za PR (komentar) in za izdajo, z oznako vira vsakega dokaza |
 | `backend/src/test/.../pravila/PravilaProjektaTest.java` | pravila iz AGENTS.md kot ArchUnit testi |
 | `frontend/eslint.config.js` | ESLint + pravilo »API samo prek api.ts« |

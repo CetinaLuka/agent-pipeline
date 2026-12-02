@@ -51,7 +51,7 @@ funkcijski=""
 agent=""; clovek=""
 for pr in $PRS; do
   podatki=$(gh pr view "$pr" --json author,reviews,comments,labels 2>/dev/null) || continue
-  skladnost=$(echo "$podatki" | jq -r '[.comments[] | select(.body | contains("Skladnost s SPEC.md"))] | last | .body // empty')
+  skladnost=$(echo "$podatki" | jq -r '[.comments[] | select(.body | contains("## 🤖 Agentni pregled"))] | last | .body // empty')
   oznake=$(echo "$podatki" | jq -r '[.labels[].name] | join(", ")')
   if [ -n "$skladnost" ]; then
     agent+="PR #${pr} (oznake: ${oznake:-brez})"$'\n\n'

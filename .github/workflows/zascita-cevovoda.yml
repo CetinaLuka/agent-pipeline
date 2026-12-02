@@ -1,0 +1,60 @@
+# Zaščita cevovoda: cevovod in pravila spreminja samo lastnik.
+#
+# Past: pri dogodku pull_request se zažene workflow iz veje PR. Agent, ki ne spravi testov skozi, lahko
+# spremeni ci.yml (odstrani korak, zniža prag) in s tem pravila, po katerih ga merimo.
+#
+# Zato to preverjanje teče na pull_request_target: GitHub vzame workflow iz glavne veje, ne iz PR.
+# Agent ga v svojem PR ne more spremeniti. Kode iz PR ne prenesemo in ne izvajamo - beremo samo seznam
+# spremenjenih datotek prek API. V rulesetu za main nastavi »Zaščita cevovoda« kot obvezno preverjanje.
+name: Zaščita cevovoda
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  zascita:
+    name: Zaščita cevovoda
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ali PR spreminja cevovod ali pravila?
+        env:
+          GH_TOKEN: ${{ github.token }}
+          R: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          AVTOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          ZASCITENO='^(\.github/|scripts/)'
+          spremenjene=$(gh api "repos/$R/pulls/$PR/files" --paginate --jq '.[].filename' | grep -E "$ZASCITENO" || true)
+          if [ -z "$spremenjene" ]; then
+            echo "### ✅ Cevovod in pravila nespremenjena" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          # Lastniki iz CODEOWNERS na glavni veji (ne iz PR).
+          lastniki=$(gh api "repos/$R/contents/.github/CODEOWNERS" -H "Accept: application/vnd.github.raw" \
+            | grep -E '^/(\.github|scripts)/' | grep -oE '@[A-Za-z0-9_-]+' | tr -d '@' | sort -u)
+          odobril=$(gh api "repos/$R/pulls/$PR/reviews" --paginate \
+            --jq '[.[] | select(.state=="APPROVED") | .user.login] | unique | .[]' | grep -Fxf <(echo "$lastniki") || true)
+
+          {
+            echo "### 🛡️ PR spreminja cevovod ali pravila"
+            echo
+            echo "$spremenjene" | sed 's/^/- `/; s/$/`/'
+            echo
+            echo "Lastniki (CODEOWNERS): $(echo $lastniki | sed 's/ /, /g')"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ -n "$odobril" ]; then
+            echo "Odobril lastnik: $odobril" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          for f in $spremenjene; do
+            echo "::error file=$f::Cevovod in pravila spreminja samo lastnik. Sprememba »$f« potrebuje odobritev lastnika (CODEOWNERS)."
+          done
+          echo "Ni odobritve lastnika. Po odobritvi to preverjanje zaženi znova." >> "$GITHUB_STEP_SUMMARY"
+          exit 1

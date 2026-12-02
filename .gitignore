@@ -8,3 +8,6 @@ e2e/rezultati/
 *.tsbuildinfo
 .DS_Store
 Claude outputs/
+
+# predstavitve ne sodijo v repozitorij
+*.pptx

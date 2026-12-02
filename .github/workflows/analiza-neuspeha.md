@@ -35,7 +35,7 @@ natančno poveš, **kaj je šlo narobe in zakaj** - ne da popraviš kodo.
 1. Poišči pull request, ki pripada tej veji oz. reviziji (`workflow_run.pull_requests` ali iskanje odprtih PR
    po imenu veje). Brez PR-ja ne komentiraj.
 2. Poglej, kateri jobi so padli, in preberi njihove dnevnike (le relevantne dele).
-3. Če so padli funkcijski testi, na PR-ju preberi zadnji komentar »Funkcijski testi so padli« - v njem so
+3. Če so padli funkcijski testi, na PR-ju preberi zadnji komentar »Izid za agenta« - v njem so
    sporočilo napake, mesto v testu in posnetek zaslona.
 4. Datoteke beri **na reviziji `${{ github.event.workflow_run.head_sha }}`** (prek orodij GitHub), ne iz
    delovne mape - ta vsebuje privzeto vejo.

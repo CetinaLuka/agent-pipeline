@@ -38,15 +38,28 @@ fi
 
 {
   echo "<!-- ci-funkcijski-testi -->"
-  echo "## 🔴 Funkcijski testi so padli · revizija \`${SHA:0:7}\`"
+  echo "## 🔴 Izid za agenta · revizija \`${SHA:0:7}\`"
   echo
-  if [ -f "$REZ/povzetek.md" ]; then cat "$REZ/povzetek.md"; else echo "Povzetka ni (testi se niso zagnali). Poglej dnevnik v artefaktu."; fi
+  echo "Padli so funkcijski testi v brskalniku. Spodaj je, kaj je padlo, zakaj in kako je bilo videti."
   echo
-  for url in "${slike[@]}"; do echo "<img src=\"$url\" width=\"640\" alt=\"posnetek zaslona ob padcu\">"; echo; done
-  echo "---"
+  echo "### Kaj je padlo in zakaj"
+  if [ -f "$REZ/povzetek.md" ]; then sed 's/^### /**/; s/uspešnih$/uspešnih**/' "$REZ/povzetek.md"; else echo "Povzetka ni (testi se niso zagnali). Poglej dnevnik v artefaktu."; fi
+  echo
+  if [ "${#slike[@]}" -gt 0 ]; then
+    echo "### Posnetek zaslona ob padcu"
+    for url in "${slike[@]}"; do echo "<img src=\"$url\" width=\"640\" alt=\"posnetek zaslona ob padcu\">"; echo; done
+  fi
+  echo "### Kako ponoviti"
+  echo '```bash'
+  echo '# aplikacijo zgradi kot v koraku »Gradnja« in jo zaženi na vratih 8000, nato:'
+  echo 'cd e2e && npm ci && npx playwright install chromium'
+  echo 'BASE_URL=http://localhost:8000 npx playwright test'
+  echo '```'
   echo "Celoten izid, sled (trace) in dnevnik aplikacije: [zagon cevovoda]($RUN_URL) → artefakt \`funkcijski-testi\`."
   echo
-  echo "_Za agenta: popravi kodo, ne testa - razen če test nasprotuje SPEC.md. Datotek v \`.github/\` in \`scripts/\` ne spreminjaj._"
+  echo "### Omejitve"
+  echo "- Popravi kodo, ne testa - razen če test nasprotuje SPEC.md."
+  echo "- Datotek v \`.github/\` in \`scripts/\` ne spreminjaj, testov ne izklapljaj, pragov ne nižaj."
 } > komentar.md
 
 gh pr comment "$PR" --body-file komentar.md
