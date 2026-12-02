@@ -29,7 +29,7 @@ stanje() {  # stanje <success|failure|pending> <kratek opis> <podrobnosti>
 # Nova revizija: prejšnja presoja agenta ne velja več.
 case "$DOGODEK" in
   pull_request/opened|pull_request/synchronize|pull_request/reopened)
-    for o in skladnost-ok skladnost-ni-ok; do gh pr edit "$PR" --remove-label "$o" >/dev/null 2>&1 || true; done
+    for o in skladnost-ok skladnost-ni-ok pregledal-clovek; do gh pr edit "$PR" --remove-label "$o" >/dev/null 2>&1 || true; done
     stanje pending "Čakam na agentni pregled" "Nova revizija ${SHA::7}." ;;
 esac
 
@@ -49,10 +49,22 @@ stevilo=$(echo "$spremembe" | grep -c . || true)
 obcutljive=$(echo "$spremembe" | grep -E "$OBCUTLJIVO" | paste -sd, - | sed 's/,/, /g')
 odobritve=$(echo "$podatki" | jq '[.reviews[] | select(.state=="APPROVED")] | length')
 
+# Človeški pregled lahko potrdi tudi lastnik z oznako »pregledal-clovek« (avtor PR svojega PR ne more
+# odobriti). Šteje samo, če je oznako dodal lastnik iz CODEOWNERS na glavni veji - agent tega ne more.
+if [[ "$oznake" == *" pregledal-clovek "* ]]; then
+  lastniki=$(git show "origin/${BAZA}:.github/CODEOWNERS" 2>/dev/null | grep -oE '@[A-Za-z0-9_-]+' | tr -d '@' | sort -u)
+  dodal=$(gh api "repos/${GITHUB_REPOSITORY}/issues/${PR}/events" --paginate \
+    --jq '[.[] | select(.event=="labeled" and .label.name=="pregledal-clovek")] | last | .actor.login')
+  if echo "$lastniki" | grep -qx "$dodal"; then
+    odobritve=$((odobritve + 1))
+    kdo="${kdo}; pregledal: ${dodal}"
+  fi
+fi
+
 if [ "$stevilo" -gt "$MAX_DATOTEK" ] && [ "$odobritve" -eq 0 ]; then
-  stanje failure "Potreben človek: ${stevilo} datotek" "Meja je ${MAX_DATOTEK} datotek. Potrebna je človeška odobritev PR."
+  stanje failure "Potreben človek: ${stevilo} datotek" "Meja je ${MAX_DATOTEK} datotek. Potrebna je človeška odobritev PR ali oznaka pregledal-clovek (lastnik)."
 fi
 if [ -n "$obcutljive" ] && [ "$OBCUTLJIVO_ZAHTEVA_CLOVEKA" = 1 ] && [ "$odobritve" -eq 0 ]; then
-  stanje failure "Potreben človek: občutljive spremembe" "Občutljive spremembe: ${obcutljive}. Potrebna je človeška odobritev PR."
+  stanje failure "Potreben človek: občutljive spremembe" "Občutljive spremembe: ${obcutljive}. Potrebna je človeška odobritev PR ali oznaka pregledal-clovek (lastnik)."
 fi
 stanje success "Skladno (agent: ${kdo}), pravila izpolnjena" "Datotek: ${stevilo}, človeških odobritev: ${odobritve}."

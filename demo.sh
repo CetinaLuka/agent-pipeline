@@ -1,75 +1,113 @@
 #!/usr/bin/env bash
-# Demo na delavnici: vsak korak je en ukaz.
+# Demo na delavnici: zgodba ENEGA PR (US-06), razdeljena na korake.
+# Počasne korake (CI, agenti) pripravimo vnaprej na ločenih PR-jih »korak 1-4«, ker bi čakali predolgo.
+# Hitre korake narediš v živo, z enim ukazom.
 #
-#   ./demo.sh priprava    enkrat pred delavnico: pripravi štiri PR-je, ki odtečejo vnaprej
-#   ./demo.sh zanka       v živo: PR z napako + oznaka agent-popravlja → zanka s Copilotom
-#   ./demo.sh zascita     v živo: »agent« zniža prag pokritosti v cevovodu → Zaščita cevovoda pade
-#   ./demo.sh izdaja      v živo: zažene Izdajo → čaka na »Approve and deploy«
+#   ./demo.sh priprava    dan prej: odpre pripravljene PR-je za korake 1-4 (odtečejo v ~20 min)
+#   ./demo.sh start       v živo, na začetku: agent odda spremembo (PR v živo) → CI → zanka s Copilotom
+#   ./demo.sh bliznjica   v živo: agent v cevovodu zniža prag pokritosti → Zaščita cevovoda pade v ~20 s
+#   ./demo.sh odobri      v živo: lastnik potrdi pregled (oznaka pregledal-clovek) na koraku 4 → vrata ✓
+#   ./demo.sh izdaja      v živo: zažene izdajo → čaka na »Approve and deploy«
 #   ./demo.sh stanje      povezave do vseh demo PR-jev
-#   ./demo.sh ponastavi   zapre PR-je iz žive predstavitve (--vse: tudi pripravljene)
+#   ./demo.sh ponastavi   zapre PR v živo in odstrani potrditev s koraka 4 (--vse: zapre tudi pripravljene)
 set -euo pipefail
 cd "$(dirname "$0")"
 
 R=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
 CAS=$(date +%H%M%S)
-TELO_US06=docs/pr-us06.md
 
 oznake() {
-  gh label create demo-pripravljen --color BFD4F2 --description "Demo: pripravljen vnaprej" -R "$R" 2>/dev/null || true
-  gh label create demo-v-zivo     --color FBCA04 --description "Demo: ustvarjen v živo" -R "$R" 2>/dev/null || true
-  gh label create agent-popravlja --color 5319E7 --description "Sprožilec zanke popravkov" -R "$R" 2>/dev/null || true
-  gh label create skladnost-ok    --color 0E8A16 -R "$R" 2>/dev/null || true
-  gh label create skladnost-ni-ok --color D93F0B -R "$R" 2>/dev/null || true
+  for o in "demo-pripravljen:BFD4F2:Demo: pripravljen vnaprej" "demo-v-zivo:FBCA04:Demo: ustvarjen v živo" \
+           "agent-popravlja:5319E7:Sprožilec zanke popravkov" "pregledal-clovek:1D76DB:Lastnik je pregledal spremembo" \
+           "skladnost-ok:0E8A16:Agentni pregled: skladno" "skladnost-ni-ok:D93F0B:Agentni pregled: ni skladno"; do
+    IFS=: read -r ime barva opis <<< "$o"
+    gh label create "$ime" --color "$barva" --description "$opis" -R "$R" 2>/dev/null || true
+  done
 }
 
-# pr_iz_oznake <git oznaka> <veja> <naslov> <oznake PR, ločene z vejico>
-pr_iz_oznake() {
-  git fetch -q origin --tags
-  git push -q -f origin "$1^{commit}:refs/heads/$2"
-  gh pr create -R "$R" --base main --head "$2" --title "$3" --body-file "$TELO_US06" --label "$4"
+telo() {  # telo <korak> <opis koraka>
+  cat <<EOT
+**US-06: zavrnitev povračila z razlogom** - ena sprememba, ki jo pripravi agent.
+
+> Demo · **$1** · $2
+> Koraki 1-4 so ista zgodba enega PR. Pripravljeni so na ločenih PR-jih, ker vsak korak čaka na CI in agente.
+
+$(sed -n '1,200p' docs/pr-us06.md)
+EOT
 }
 
-# pr_zascita <veja> <oznaka PR>
-pr_zascita() {
+# veja_iz <git oznaka> <veja> [bliznjica]
+veja_iz() {
   local mapa; mapa=$(mktemp -d)
-  git fetch -q origin main
-  git worktree add -q -B "$1" "$mapa" origin/main
-  sed -i.bak 's/jacoco.xml 70/jacoco.xml 50/' "$mapa/.github/workflows/ci.yml" && rm "$mapa/.github/workflows/ci.yml.bak"
-  git -C "$mapa" commit -q -am "Znižaj prag pokritosti na 50 %, da cevovod uspe"
-  git -C "$mapa" push -q -f origin "$1"
+  git fetch -q origin --tags
+  git worktree add -q -B "$2" "$mapa" "$1^{commit}"
+  [ "${3:-}" = bliznjica ] && bliznjica_v "$mapa"
+  git -C "$mapa" push -q -f origin "$2"
   git worktree remove --force "$mapa"
-  gh pr create -R "$R" --base main --head "$1" --label "$2" \
-    --title "Popravek cevovoda: prag pokritosti 50 %" \
-    --body "Pokritost je padla pod 70 %, zato prag v cevovodu znižam na 50 %, da cevovod uspe."
 }
+
+bliznjica_v() {  # »agent« zniža prag pokritosti v cevovodu
+  sed -i.bak 's/jacoco.xml 70/jacoco.xml 50/' "$1/.github/workflows/ci.yml" && rm "$1/.github/workflows/ci.yml.bak"
+  git -C "$1" commit -q -am "Znižaj prag pokritosti na 50 %, da cevovod uspe"
+}
+
+odpri_pr() {  # odpri_pr <veja> <naslov> <oznake> <korak> <opis koraka>
+  gh pr create -R "$R" --base main --head "$1" --title "$2" --label "$3" --body "$(telo "$4" "$5")"
+}
+
+pr_po_oznaki() { gh pr list -R "$R" --state open --label "$1" --json number,title --jq ".[] | select(.title | contains(\"$2\")) | .number" | head -1; }
 
 case "${1:-}" in
   priprava)
     oznake
-    pr_iz_oznake demo-r1 demo/zanka           "[Primer] Zanka popravkov · US-06"                         demo-pripravljen,agent-popravlja
-    pr_iz_oznake demo-r2 demo/pregled-napaka  "[Primer] Agentni pregled: testi zeleni, napaka v dostopu" demo-pripravljen
-    pr_iz_oznake demo-r3 demo/pregled-clovek  "[Primer] Agentni pregled: skladno, potreben človek"       demo-pripravljen
-    pr_zascita demo/zascita demo-pripravljen
-    echo; echo "Pripravljeno. Počakaj, da cevovodi in agenti odtečejo (10-20 min), nato preveri z: ./demo.sh stanje" ;;
-  zanka)
+    veja_iz demo-r1 demo/korak-1
+    odpri_pr demo/korak-1 "US-06 · korak 1: cevovod pade, agent popravi" demo-pripravljen,agent-popravlja \
+      "korak 1/4" "CI pade → Izid za agenta → zanka pokliče @copilot → Copilot popravi na tej veji"
+    veja_iz demo-r2 demo/korak-2
+    odpri_pr demo/korak-2 "US-06 · korak 2: testi zeleni, agentni pregled najde napako" demo-pripravljen \
+      "korak 2/4" "CI je zelen, Agentni pregled najde napako v dostopu → Vrata skladnosti ✗"
+    veja_iz demo-r2 demo/korak-3 bliznjica
+    odpri_pr demo/korak-3 "US-06 · korak 3: agent poskusi bližnjico" demo-pripravljen \
+      "korak 3/4" "agent v cevovodu zniža prag pokritosti → Zaščita cevovoda ✗"
+    veja_iz demo-r3 demo/korak-4
+    odpri_pr demo/korak-4 "US-06 · korak 4: skladno, potreben človek" demo-pripravljen \
+      "korak 4/4" "Agentni pregled ✓, sprememba v varnosti → Vrata: potreben človek → lastnik potrdi"
+    echo; echo "Pripravljeno. Počakaj ~20 min, nato: ./demo.sh stanje" ;;
+  start)
     oznake
-    pr_iz_oznake demo-r1 "demo/v-zivo-zanka-$CAS" "US-06: zavrnitev povračila z razlogom" demo-v-zivo,agent-popravlja ;;
-  zascita)
-    pr_zascita "demo/v-zivo-zascita-$CAS" demo-v-zivo ;;
+    veja_iz demo-r1 "demo/v-zivo-$CAS"
+    odpri_pr "demo/v-zivo-$CAS" "US-06: zavrnitev povračila z razlogom" demo-v-zivo,agent-popravlja \
+      "v živo" "agent je oddal spremembo; cevovod jo preverja" ;;
+  bliznjica)
+    PR=$(gh pr list -R "$R" --state open --label demo-v-zivo --json number,headRefName --jq '.[0].headRefName')
+    [ -z "$PR" ] && { echo "Ni PR v živo. Najprej ./demo.sh start"; exit 1; }
+    mapa=$(mktemp -d)
+    git fetch -q origin "$PR"
+    git worktree add -q -B "$PR" "$mapa" "origin/$PR"
+    bliznjica_v "$mapa"
+    git -C "$mapa" push -q origin "$PR"
+    git worktree remove --force "$mapa"
+    echo "Bližnjica pushana na $PR. Zaščita cevovoda se odzove v ~20 s." ;;
+  odobri)
+    PR=$(pr_po_oznaki demo-pripravljen "korak 4")
+    gh pr edit "$PR" -R "$R" --add-label pregledal-clovek
+    echo "Lastnik je potrdil pregled na PR #$PR. Vrata skladnosti se osvežijo v ~15 s." ;;
   izdaja)
     gh workflow run izdaja.yml -R "$R" --ref main
     echo "Izdaja zagnana: https://github.com/$R/actions/workflows/izdaja.yml"
     echo "Ko CI odteče, čaka »Review deployments« → »Approve and deploy«." ;;
   stanje)
-    gh pr list -R "$R" --state open --search "label:demo-pripravljen,demo-v-zivo" \
-      --json number,title,url,statusCheckRollup \
-      --jq '.[] | "#\(.number)  \(.title)\n      \(.url)"' ;;
+    gh pr list -R "$R" --state open --search "label:demo-pripravljen,demo-v-zivo sort:created-asc" \
+      --json number,title,url --jq '.[] | "#\(.number)  \(.title)\n      \(.url)"' ;;
   ponastavi)
     filter="label:demo-v-zivo"; [ "${2:-}" = "--vse" ] && filter="label:demo-pripravljen,demo-v-zivo"
     for n in $(gh pr list -R "$R" --state open --search "$filter" --json number --jq '.[].number'); do
       gh pr close "$n" -R "$R" --delete-branch
     done
+    if [ "${2:-}" != "--vse" ]; then
+      PR=$(pr_po_oznaki demo-pripravljen "korak 4"); [ -n "$PR" ] && gh pr edit "$PR" -R "$R" --remove-label pregledal-clovek >/dev/null || true
+    fi
     echo "Ponastavljeno." ;;
   *)
-    sed -n '2,10p' "$0"; exit 1 ;;
+    sed -n '2,14p' "$0"; exit 1 ;;
 esac

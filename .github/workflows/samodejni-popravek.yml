@@ -83,7 +83,7 @@ jobs:
           2. Preberi SPEC.md in AGENTS.md.
           3. Popravi kodo v tej veji (\`${VEJA}\`), da bo izpolnjevala SPEC.md. Obstoječi test spremeni samo, če nasprotuje SPEC.md.
           4. Ne spreminjaj datotek v \`.github/\` in \`scripts/\`, ne izklapljaj testov in ne nižaj pragov.
-          5. Spremembe pushni na to vejo, ne odpiraj novega PR.
+          5. Commite pushni **neposredno na obstoječo vejo \`${VEJA}\` tega PR**. Ne odpiraj novega PR in ne ustvarjaj nove veje.
 
           _Zanko ustaviš tako, da odstraniš oznako \`agent-popravlja\`._
           EOF
