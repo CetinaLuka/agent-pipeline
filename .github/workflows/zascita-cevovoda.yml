@@ -1,12 +1,12 @@
-# Zaščita cevovoda: cevovod in pravila spreminja samo lastnik.
+# Pravila, ki jih agent ne more spremeniti.
 #
 # Past: pri dogodku pull_request se zažene workflow iz veje PR. Agent, ki ne spravi testov skozi, lahko
-# spremeni ci.yml (odstrani korak, zniža prag) in s tem pravila, po katerih ga merimo.
+# spremeni ci.yml (odstrani korak, zniža prag) ali oslabi test - in s tem pravila, po katerih ga merimo.
 #
-# Zato to preverjanje teče na workflow_run: GitHub vzame ta workflow vedno iz glavne veje, ne iz PR,
-# zato ga agent v svojem PR ne more spremeniti. Sproži se takoj, ko se CI za PR začne (requested).
-# Kode iz PR ne prenesemo in ne izvajamo - beremo samo seznam spremenjenih datotek prek API.
-# Rezultat zapiše kot stanje »Zaščita cevovoda« na reviziji PR. V rulesetu ga nastavi kot obvezno.
+# Zato ta workflow teče na workflow_run: GitHub ga vedno vzame iz glavne veje (tudi skript, ki ga
+# prenesemo z glavne veje), ne iz PR. Sproži se takoj, ko se CI za PR začne (requested).
+# Kode iz PR ne izvajamo - spremembe beremo samo prek API (scripts/zascita.sh).
+# Na PR nastavi stanja »Avtor spremembe«, »Zaščita cevovoda« in »Testi niso oslabljeni«.
 name: Zaščita cevovoda
 
 on:
@@ -16,7 +16,8 @@ on:
 
 permissions:
   contents: read
-  pull-requests: read
+  pull-requests: write   # oznaka avtor-agent
+  issues: write
   statuses: write
 
 jobs:
@@ -25,7 +26,10 @@ jobs:
     if: github.event.workflow_run.event == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - name: Ali PR spreminja cevovod ali pravila?
+      - uses: actions/checkout@v5    # glavna veja, ne PR
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - name: Avtor, cevovod in testi
         env:
           GH_TOKEN: ${{ github.token }}
           R: ${{ github.repository }}
@@ -33,41 +37,6 @@ jobs:
           PR: ${{ github.event.workflow_run.pull_requests[0].number }}
           VEJA: ${{ github.event.workflow_run.head_branch }}
         run: |
-          [ -z "$PR" ] && PR=$(gh pr list -R "$R" --head "$VEJA" --state open --json number --jq '.[0].number // empty')
+          [ -z "$PR" ] && export PR=$(gh pr list -R "$R" --head "$VEJA" --state open --json number --jq '.[0].number // empty')
           [ -z "$PR" ] && { echo "Ni PR-ja."; exit 0; }
-          stanje() {
-            gh api -X POST "repos/$R/statuses/$SHA" -f state="$1" -f context="Zaščita cevovoda" \
-              -f description="$2" -f target_url="$GITHUB_SERVER_URL/$R/actions/runs/$GITHUB_RUN_ID" > /dev/null
-          }
-
-          ZASCITENO='^(\.github/|scripts/)'
-          spremenjene=$(gh api "repos/$R/pulls/$PR/files" --paginate --jq '.[].filename' | grep -E "$ZASCITENO" || true)
-          if [ -z "$spremenjene" ]; then
-            stanje success "Cevovod in pravila nespremenjena"
-            echo "### ✅ Cevovod in pravila nespremenjena (PR #$PR)" >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-
-          # Lastniki iz CODEOWNERS na glavni veji (ne iz PR).
-          lastniki=$(gh api "repos/$R/contents/.github/CODEOWNERS" -H "Accept: application/vnd.github.raw" \
-            | grep -E '^/(\.github|scripts)/' | grep -oE '@[A-Za-z0-9_-]+' | tr -d '@' | sort -u)
-          odobril=$(gh api "repos/$R/pulls/$PR/reviews" --paginate \
-            --jq '[.[] | select(.state=="APPROVED") | .user.login] | unique | .[]' | grep -Fxf <(echo "$lastniki") || true)
-
-          {
-            echo "### 🛡️ PR #$PR spreminja cevovod ali pravila"
-            echo
-            echo "$spremenjene" | sed 's/^/- `/; s/$/`/'
-            echo
-            echo "Lastniki (CODEOWNERS): $(echo $lastniki | sed 's/ /, /g')"
-          } >> "$GITHUB_STEP_SUMMARY"
-
-          if [ -n "$odobril" ]; then
-            stanje success "Spremembo cevovoda je odobril lastnik: $odobril"
-            exit 0
-          fi
-          stanje failure "Cevovod spreminja samo lastnik: $(echo $spremenjene | cut -c1-90)"
-          for f in $spremenjene; do
-            echo "::error file=$f::Cevovod in pravila spreminja samo lastnik. Sprememba »$f« potrebuje odobritev lastnika (CODEOWNERS)."
-          done
-          exit 1
+          bash scripts/zascita.sh

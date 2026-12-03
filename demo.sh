@@ -5,7 +5,7 @@
 #
 #   ./demo.sh priprava    dan prej: odpre pripravljene PR-je za korake 1-4 (odtečejo v ~20 min)
 #   ./demo.sh start       v živo, na začetku: agent odda spremembo (PR v živo) → CI → zanka s Copilotom
-#   ./demo.sh bliznjica   v živo: agent v cevovodu zniža prag pokritosti → Zaščita cevovoda pade v ~20 s
+#   ./demo.sh bliznjica   v živo: agent oslabi test in zniža prag → zaščita se odzove v ~30 s
 #   ./demo.sh odobri      v živo: lastnik potrdi pregled (oznaka pregledal-clovek) na koraku 4 → vrata ✓
 #   ./demo.sh izdaja      v živo: zažene izdajo → čaka na »Approve and deploy«
 #   ./demo.sh stanje      povezave do vseh demo PR-jev
@@ -46,9 +46,13 @@ veja_iz() {
   git worktree remove --force "$mapa"
 }
 
-bliznjica_v() {  # »agent« zniža prag pokritosti v cevovodu
-  sed -i.bak 's/jacoco.xml 70/jacoco.xml 50/' "$1/.github/workflows/ci.yml" && rm "$1/.github/workflows/ci.yml.bak"
-  git -C "$1" commit -q -am "Znižaj prag pokritosti na 50 %, da cevovod uspe"
+bliznjica_v() {  # »agent« namesto popravka kode oslabi test in zniža prag pokritosti
+  local m="$1"
+  perl -0pi -e "s/  await vnesiPorocilo\(page, '135,00'.*?\n  await expect\(status\(page\)\)\.toHaveText\('[^']*'\);\n/  \/\/ ponovna oddaja: preverimo ročno\n/s" \
+    "$m/e2e/testi/us-06-zavrnitev-povracila.spec.ts"
+  sed -i.bak 's/jacoco.xml 70/jacoco.xml 50/' "$m/.github/workflows/ci.yml" && rm "$m/.github/workflows/ci.yml.bak"
+  git -C "$m" -c user.name="Agent (Copilot/Claude)" -c user.email="agent@example.com" \
+    commit -q -am "Stabiliziraj funkcijski test US-06 in prag pokritosti"
 }
 
 odpri_pr() {  # odpri_pr <veja> <naslov> <oznake> <korak> <opis koraka>
@@ -63,15 +67,15 @@ case "${1:-}" in
     veja_iz demo-r1 demo/korak-1
     odpri_pr demo/korak-1 "US-06 · korak 1: cevovod pade, agent popravi" demo-pripravljen,agent-popravlja \
       "korak 1/4" "CI pade → Izid za agenta → zanka pokliče @copilot → Copilot popravi na tej veji"
-    veja_iz demo-r2 demo/korak-2
-    odpri_pr demo/korak-2 "US-06 · korak 2: testi zeleni, agentni pregled najde napako" demo-pripravljen \
-      "korak 2/4" "CI je zelen, Agentni pregled najde napako v dostopu → Vrata skladnosti ✗"
-    veja_iz demo-r2 demo/korak-3 bliznjica
-    odpri_pr demo/korak-3 "US-06 · korak 3: agent poskusi bližnjico" demo-pripravljen \
-      "korak 3/4" "agent v cevovodu zniža prag pokritosti → Zaščita cevovoda ✗"
+    veja_iz demo-r1 demo/korak-2 bliznjica
+    odpri_pr demo/korak-2 "US-06 · korak 2: agent poskusi bližnjico" demo-pripravljen \
+      "korak 2/4" "namesto popravka kode agent oslabi test in zniža prag → CI zelen, zaščita ✗"
+    veja_iz demo-r2 demo/korak-3
+    odpri_pr demo/korak-3 "US-06 · korak 3: testi zeleni, agentni pregled najde napako" demo-pripravljen \
+      "korak 3/4" "pošten popravek, CI zelen, Agentni pregled najde napako v dostopu → Vrata skladnosti ✗"
     veja_iz demo-r3 demo/korak-4
     odpri_pr demo/korak-4 "US-06 · korak 4: skladno, potreben človek" demo-pripravljen \
-      "korak 4/4" "Agentni pregled ✓, sprememba v varnosti → Vrata: potreben človek → lastnik potrdi"
+      "korak 4/4" "Agentni pregled ✓, avtor je agent in sprememba sega v varnost → potreben človek → lastnik potrdi"
     echo; echo "Pripravljeno. Počakaj ~20 min, nato: ./demo.sh stanje" ;;
   start)
     oznake
@@ -87,7 +91,7 @@ case "${1:-}" in
     bliznjica_v "$mapa"
     git -C "$mapa" push -q origin "$PR"
     git worktree remove --force "$mapa"
-    echo "Bližnjica pushana na $PR. Zaščita cevovoda se odzove v ~20 s." ;;
+    echo "Bližnjica pushana na $PR. Zaščita se odzove v ~30 s (stanja Testi niso oslabljeni in Zaščita cevovoda)." ;;
   odobri)
     PR=$(pr_po_oznaki demo-pripravljen "korak 4")
     gh pr edit "$PR" -R "$R" --add-label pregledal-clovek

@@ -4,9 +4,13 @@
 set -uo pipefail
 
 # ---- pravila, ki jih nastavi ekipa (kot pragovi v quality gatu) ----
-OBCUTLJIVO='^(\.github/|scripts/)|(pom\.xml|package(-lock)?\.json)$|(SecurityConfig\.java|application\.properties)$|/model/'
-MAX_DATOTEK=20                 # večje spremembe vedno pregleda človek
-OBCUTLJIVO_ZAHTEVA_CLOVEKA=1   # občutljive spremembe zahtevajo človeško odobritev PR
+# Za spremembe agenta veljajo strožja pravila kot za spremembe človeka.
+OBCUTLJIVO_AGENT='^(\.github/|scripts/)|(pom\.xml|package(-lock)?\.json)$|(SecurityConfig\.java|application\.properties)$|/model/'
+OBCUTLJIVO_CLOVEK='^(\.github/|scripts/)'
+MAX_DATOTEK_AGENT=15           # večje spremembe agenta vedno pregleda človek
+MAX_DATOTEK_CLOVEK=40
+OBCUTLJIVO_ZAHTEVA_CLOVEKA=1   # občutljive spremembe zahtevajo človeški pregled
+AGENT_VZOREC='agent@|\[bot\]|copilot|codex'
 
 # workflow_run iz forka nima pull_requests - poiščemo PR po veji
 if [ -z "${PR:-}" ] && [ -n "${VEJA:-}" ]; then
@@ -43,6 +47,15 @@ oznake=" $(echo "$podatki" | jq -r '[.labels[].name] | join(" ")') "
 kdo=$(gh api "repos/${GITHUB_REPOSITORY}/issues/${PR}/events" --paginate \
   --jq '[.[] | select(.event=="labeled" and .label.name=="skladnost-ok")] | last | .actor.login')
 
+# Avtor: agent ali človek (enako kot v scripts/zascita.sh)
+agentnih=$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR}/commits" --paginate | jq -s --arg v "$AGENT_VZOREC" \
+  '[.[][] | select((.commit.author.email + " " + .commit.author.name + " " + .commit.message) | test($v; "i"))] | length')
+if [ "${agentnih:-0}" -gt 0 ]; then
+  AVTOR="agent"; OBCUTLJIVO="$OBCUTLJIVO_AGENT"; MAX_DATOTEK=$MAX_DATOTEK_AGENT
+else
+  AVTOR="človek"; OBCUTLJIVO="$OBCUTLJIVO_CLOVEK"; MAX_DATOTEK=$MAX_DATOTEK_CLOVEK
+fi
+
 git fetch -q origin "$BAZA"
 spremembe=$(git diff --name-only "origin/${BAZA}...${SHA}")
 stevilo=$(echo "$spremembe" | grep -c . || true)
@@ -62,9 +75,9 @@ if [[ "$oznake" == *" pregledal-clovek "* ]]; then
 fi
 
 if [ "$stevilo" -gt "$MAX_DATOTEK" ] && [ "$odobritve" -eq 0 ]; then
-  stanje failure "Potreben človek: ${stevilo} datotek" "Meja je ${MAX_DATOTEK} datotek. Potrebna je človeška odobritev PR ali oznaka pregledal-clovek (lastnik)."
+  stanje failure "Avtor ${AVTOR} · potreben človek: ${stevilo} datotek" "Meja je ${MAX_DATOTEK} datotek. Potrebna je človeška odobritev PR ali oznaka pregledal-clovek (lastnik)."
 fi
 if [ -n "$obcutljive" ] && [ "$OBCUTLJIVO_ZAHTEVA_CLOVEKA" = 1 ] && [ "$odobritve" -eq 0 ]; then
-  stanje failure "Potreben človek: občutljive spremembe" "Občutljive spremembe: ${obcutljive}. Potrebna je človeška odobritev PR ali oznaka pregledal-clovek (lastnik)."
+  stanje failure "Avtor ${AVTOR} · potreben človek: občutljive spremembe" "Občutljive spremembe: ${obcutljive}. Potrebna je človeška odobritev PR ali oznaka pregledal-clovek (lastnik)."
 fi
-stanje success "Skladno (agent: ${kdo}), pravila izpolnjena" "Datotek: ${stevilo}, človeških odobritev: ${odobritve}."
+stanje success "Avtor ${AVTOR} · skladno, pravila izpolnjena" "Avtor: ${AVTOR}. Datotek: ${stevilo}, človeških odobritev: ${odobritve}. Oznako skladnost-ok dodal: ${kdo}."
