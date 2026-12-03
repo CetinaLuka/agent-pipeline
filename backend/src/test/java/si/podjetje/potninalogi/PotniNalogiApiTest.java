@@ -387,6 +387,19 @@ class PotniNalogiApiTest {
     }
 
     @Test
+    void drugPotrjevalecNeMoreZavrnitiPovracila() throws Exception {
+        MockHttpSession ana = prijava(ANA);
+        MockHttpSession marko = prijava(MARKO);
+        MockHttpSession nina = prijava(NINA);
+        long id = nalogKiCakaNaPovracilo(ana, marko);
+        String url = "/api/nalogi/" + id + "/povracilo/zavrnitev";
+
+        postJson(nina, url, RAZLOG).andExpect(status().isForbidden());
+        mvc.perform(get("/api/nalogi/" + id).session(ana))
+                .andExpect(jsonPath("$.status").value("CAKA_NA_POVRACILO"));
+    }
+
+    @Test
     void zavrnitevPovracilaVNapacnemStanjuVrne409() throws Exception {
         MockHttpSession ana = prijava(ANA);
         MockHttpSession marko = prijava(MARKO);

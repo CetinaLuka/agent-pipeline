@@ -107,10 +107,7 @@ public class NalogService {
 
     @Transactional
     public NalogDto zavrniPovracilo(Uporabnik u, Long id, ZavrnitevPovracilaDto dto) {
-        PotniNalog n = najdi(id);
-        if (u.getVloga() != Vloga.POTRJEVALEC) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "Povračilo lahko zavrne samo potrjevalec.");
-        }
+        PotniNalog n = najdiZaPotrjevalca(u, id);
         preveri(dto);
         zahtevajStanje(n, StatusNaloga.CAKA_NA_POVRACILO,
                 "Povračilo lahko zavrnete samo za nalog, ki čaka na povračilo.");

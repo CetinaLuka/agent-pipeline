@@ -171,7 +171,7 @@ export default function PodrobnostiNaloga({ id, uporabnik, obNazaj }: Props) {
             </div>
           )}
 
-          {zaposleni && nalog.status === 'ODOBRENO' && (
+          {zaposleni && (nalog.status === 'ODOBRENO' || nalog.status === 'VRNJENO_V_POPRAVEK') && (
             <form className="obrazec" onSubmit={oddajPorocilo} noValidate>
               <h3>Vnos dejanskih podatkov in poročila</h3>
               <Polje oznaka="Dejanski čas odhoda" napaka={napakePolj.dejanskiOdhod}>
