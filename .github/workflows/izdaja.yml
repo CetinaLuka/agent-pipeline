@@ -41,7 +41,7 @@ jobs:
       - name: Pripravi paket dokazov
         env:
           GH_TOKEN: ${{ github.token }}
-        run: scripts/paket-dokazov.sh artefakti izdaja | tee paket-dokazov.md >> "$GITHUB_STEP_SUMMARY"
+        run: bash scripts/paket-dokazov.sh artefakti izdaja | tee paket-dokazov.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: paket-dokazov
@@ -95,7 +95,7 @@ jobs:
           pull: true
           env_data: |
             IMAGE_TAG: ${{ secrets.DOCKERHUB_USERNAME }}/agent-pipeline:sha-${{ github.sha }}
-            PORT: ${{ vars.PRODUKCIJA_PORT || '8080' }}
+            PORT: "${{ vars.PRODUKCIJA_PORT || '8080' }}"
       - name: Označi izdajo
         run: |
           git tag "izdaja-${{ github.run_number }}"

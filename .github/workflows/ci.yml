@@ -41,7 +41,7 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - name: Pravila projekta (grep)
-        run: scripts/preveri-pravila.sh
+        run: bash scripts/preveri-pravila.sh
       - name: ESLint (frontend)
         working-directory: frontend
         run: |
@@ -283,7 +283,7 @@ jobs:
           pull: true
           env_data: |
             IMAGE_TAG: ${{ secrets.DOCKERHUB_USERNAME }}/agent-pipeline:sha-${{ github.sha }}
-            PORT: ${{ vars.TEST_PORT || '8081' }}
+            PORT: "${{ vars.TEST_PORT || '8081' }}"
       - name: Povzetek
         if: env.PORTAINER_TOKEN != ''
         run: |
@@ -308,7 +308,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
           SHA: ${{ github.event.pull_request.head.sha }}
-        run: scripts/komentar-posnetki.sh ft "$PR" "$SHA"
+        run: bash scripts/komentar-posnetki.sh ft "$PR" "$SHA"
 
   paket-dokazov:
     name: Paket dokazov (PR)
@@ -332,6 +332,6 @@ jobs:
           BAZA: ${{ github.event.pull_request.base.ref }}
           REZULTATI: ${{ toJSON(needs) }}
         run: |
-          scripts/paket-dokazov.sh artefakti pr > paket-dokazov.md
+          bash scripts/paket-dokazov.sh artefakti pr > paket-dokazov.md
           cat paket-dokazov.md >> "$GITHUB_STEP_SUMMARY"
-          scripts/lepljivi-komentar.sh "$PR" paket-dokazov paket-dokazov.md
+          bash scripts/lepljivi-komentar.sh "$PR" paket-dokazov paket-dokazov.md
