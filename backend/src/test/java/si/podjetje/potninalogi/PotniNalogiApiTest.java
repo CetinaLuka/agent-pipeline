@@ -331,6 +331,73 @@ class PotniNalogiApiTest {
                 .andExpect(status().isOk());
     }
 
+    // ---------- US-06: zavrnitev povračila z razlogom ----------
+
+    static final String RAZLOG = "{\"razlog\":\"Manjka račun za parkirnino.\"}";
+
+    long nalogKiCakaNaPovracilo(MockHttpSession ana, MockHttpSession marko) throws Exception {
+        long id = oddajPredlog(ana);
+        akcija(marko, id, "potrditev").andExpect(status().isOk());
+        postJson(ana, "/api/nalogi/" + id + "/porocilo", VELJAVNO_POROCILO)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CAKA_NA_POVRACILO"));
+        return id;
+    }
+
+    @Test
+    void zavrnitevPovracilaVrneNalogVPopravek() throws Exception {
+        MockHttpSession ana = prijava(ANA);
+        MockHttpSession marko = prijava(MARKO);
+        long id = nalogKiCakaNaPovracilo(ana, marko);
+
+        postJson(marko, "/api/nalogi/" + id + "/povracilo/zavrnitev", RAZLOG)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("VRNJENO_V_POPRAVEK"))
+                .andExpect(jsonPath("$.razlogVracila").value("Manjka račun za parkirnino."));
+        mvc.perform(get("/api/nalogi/" + id).session(ana))
+                .andExpect(jsonPath("$.razlogVracila").value("Manjka račun za parkirnino."));
+
+        postJson(ana, "/api/nalogi/" + id + "/porocilo", VELJAVNO_POROCILO)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CAKA_NA_POVRACILO"));
+    }
+
+    @Test
+    void zavrnitevPovracilaBrezRazlogaVrne400() throws Exception {
+        MockHttpSession ana = prijava(ANA);
+        MockHttpSession marko = prijava(MARKO);
+        long id = nalogKiCakaNaPovracilo(ana, marko);
+        String url = "/api/nalogi/" + id + "/povracilo/zavrnitev";
+
+        postJson(marko, url, "{\"razlog\":\"   \"}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.napake.razlog").value("Razlog vračila je obvezen."));
+        postJson(marko, url, "{}").andExpect(status().isBadRequest());
+        mvc.perform(get("/api/nalogi/" + id).session(marko))
+                .andExpect(jsonPath("$.status").value("CAKA_NA_POVRACILO"));
+    }
+
+    @Test
+    void zaposleniNeMoreZavrnitiPovracila() throws Exception {
+        MockHttpSession ana = prijava(ANA);
+        MockHttpSession marko = prijava(MARKO);
+        long id = nalogKiCakaNaPovracilo(ana, marko);
+
+        postJson(ana, "/api/nalogi/" + id + "/povracilo/zavrnitev", RAZLOG).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void zavrnitevPovracilaVNapacnemStanjuVrne409() throws Exception {
+        MockHttpSession ana = prijava(ANA);
+        MockHttpSession marko = prijava(MARKO);
+        long id = oddajPredlog(ana);
+        String url = "/api/nalogi/" + id + "/povracilo/zavrnitev";
+
+        postJson(marko, url, RAZLOG).andExpect(status().isConflict());
+        akcija(marko, id, "potrditev").andExpect(status().isOk());
+        postJson(marko, url, RAZLOG).andExpect(status().isConflict());
+    }
+
     static String porocilo(String odhod, String vrnitev, String znesek, String besedilo) {
         return "{\"dejanskiOdhod\":\"" + odhod + "\",\"dejanskaVrnitev\":\"" + vrnitev
                 + "\",\"znesekStroskov\":" + znesek + ",\"porocilo\":\"" + besedilo + "\"}";
