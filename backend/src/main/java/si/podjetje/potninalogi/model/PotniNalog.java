@@ -43,6 +43,9 @@ public class PotniNalog {
     @Column(length = 5000)
     private String porocilo;
 
+    @Column(length = 1000)
+    private String razlogVracila;
+
     @Column(nullable = false)
     private LocalDateTime ustvarjeno;
 
@@ -67,6 +70,11 @@ public class PotniNalog {
         this.porocilo = porocilo;
     }
 
+    public void vrniVPopravek(String razlog) {
+        this.razlogVracila = razlog;
+        this.status = StatusNaloga.VRNJENO_V_POPRAVEK;
+    }
+
     public void setStatus(StatusNaloga status) { this.status = status; }
 
     public Long getId() { return id; }
@@ -80,5 +88,6 @@ public class PotniNalog {
     public LocalDateTime getDejanskaVrnitev() { return dejanskaVrnitev; }
     public BigDecimal getZnesekStroskov() { return znesekStroskov; }
     public String getPorocilo() { return porocilo; }
+    public String getRazlogVracila() { return razlogVracila; }
     public LocalDateTime getUstvarjeno() { return ustvarjeno; }
 }

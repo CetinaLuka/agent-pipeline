@@ -69,10 +69,12 @@ th { background: #f6f8fa; font-weight: 600; }
 .status-odobreno { color: #0969da; border-color: #54aeff; background: #ddf4ff; }
 .status-zavrnjeno { color: #cf222e; border-color: #ff8182; background: #ffebe9; }
 .status-caka_na_povracilo { color: #8250df; border-color: #c297ff; background: #fbefff; }
+.status-vrnjeno_v_popravek { color: #bc4c00; border-color: #fb8f44; background: #fff1e5; }
 .status-povrnjeno { color: #1a7f37; border-color: #4ac26b; background: #dafbe1; }
 
 .napaka { color: #cf222e; background: #ffebe9; border: 1px solid #ff8182; padding: 0.5rem 0.75rem; border-radius: 4px; margin: 0.5rem 0; }
 .uspeh { color: #1a7f37; background: #dafbe1; border: 1px solid #4ac26b; padding: 0.5rem 0.75rem; border-radius: 4px; margin: 0.5rem 0; }
+.razlog-vracila { color: #953800; background: #fff1e5; border: 1px solid #fb8f44; padding: 0.5rem 0.75rem; border-radius: 4px; margin: 0.75rem 0; }
 .obvestilo { background: #ddf4ff; border: 1px solid #54aeff; padding: 0.5rem 0.75rem; border-radius: 4px; margin: 0; }
 
 @media (max-width: 560px) {
