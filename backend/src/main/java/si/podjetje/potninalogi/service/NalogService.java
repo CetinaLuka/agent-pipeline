@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 import si.podjetje.potninalogi.dto.NalogDto;
 import si.podjetje.potninalogi.dto.PorociloDto;
 import si.podjetje.potninalogi.dto.PredlogDto;
+import si.podjetje.potninalogi.dto.ZavrnitevPovracilaDto;
 import si.podjetje.potninalogi.model.PotniNalog;
 import si.podjetje.potninalogi.model.StatusNaloga;
 import si.podjetje.potninalogi.model.Uporabnik;
@@ -85,7 +86,10 @@ public class NalogService {
             throw new ApiException(HttpStatus.FORBIDDEN, "Dejanske podatke lahko vnese samo avtor naloga.");
         }
         preveri(dto);
-        zahtevajStanje(n, StatusNaloga.ODOBRENO, "Dejanske podatke lahko vnesete samo za odobren nalog.");
+        if (n.getStatus() != StatusNaloga.ODOBRENO && n.getStatus() != StatusNaloga.VRNJENO_V_POPRAVEK) {
+            throw new ApiException(HttpStatus.CONFLICT,
+                    "Dejanske podatke lahko vnesete samo za odobren ali v popravek vrnjen nalog.");
+        }
         n.vnesiDejanskePodatke(dto.dejanskiOdhod(), dto.dejanskaVrnitev(), dto.znesekStroskov(),
                 dto.porocilo().trim());
         n.setStatus(StatusNaloga.CAKA_NA_POVRACILO);
@@ -98,6 +102,16 @@ public class NalogService {
         zahtevajStanje(n, StatusNaloga.CAKA_NA_POVRACILO,
                 "Povračilo lahko potrdite samo za nalog, ki čaka na povračilo.");
         n.setStatus(StatusNaloga.POVRNJENO);
+        return NalogDto.iz(n);
+    }
+
+    @Transactional
+    public NalogDto zavrniPovracilo(Uporabnik u, Long id, ZavrnitevPovracilaDto dto) {
+        PotniNalog n = najdiZaPotrjevalca(u, id);
+        preveri(dto);
+        zahtevajStanje(n, StatusNaloga.CAKA_NA_POVRACILO,
+                "Povračilo lahko zavrnete samo za nalog, ki čaka na povračilo.");
+        n.vrniVPopravek(dto.razlog().trim());
         return NalogDto.iz(n);
     }
 

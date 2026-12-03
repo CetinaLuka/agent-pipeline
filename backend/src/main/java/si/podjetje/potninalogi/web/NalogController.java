@@ -5,6 +5,7 @@ import org.springframework.web.bind.annotation.*;
 import si.podjetje.potninalogi.dto.NalogDto;
 import si.podjetje.potninalogi.dto.PorociloDto;
 import si.podjetje.potninalogi.dto.PredlogDto;
+import si.podjetje.potninalogi.dto.ZavrnitevPovracilaDto;
 import si.podjetje.potninalogi.service.NalogService;
 import si.podjetje.potninalogi.service.TrenutniUporabnik;
 
@@ -56,5 +57,11 @@ public class NalogController {
     @PostMapping("/{id}/povracilo")
     public NalogDto povracilo(@PathVariable Long id) {
         return service.potrdiPovracilo(trenutni.pridobi(), id);
+    }
+
+    @PostMapping("/{id}/povracilo/zavrnitev")
+    public NalogDto zavrniPovracilo(@PathVariable Long id,
+                                    @RequestBody(required = false) ZavrnitevPovracilaDto dto) {
+        return service.zavrniPovracilo(trenutni.pridobi(), id, dto);
     }
 }
