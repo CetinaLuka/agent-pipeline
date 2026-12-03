@@ -43,7 +43,7 @@ Skupaj ~8 minut. Po predstavitvi: `./demo.sh ponastavi`.
 ## Kako deluje zanka popravkov
 
 1. CI na PR pade.
-2. Workflow *Samodejni popravek* preveri **sprožilec**: ali ima PR oznako `agent-popravlja`?
+2. Workflow *Agentna zanka* preveri **sprožilec**: ali ima PR oznako `agent-popravlja`?
 3. Prešteje dosedanje poskuse. Če so trije, se ustavi in odloči človek (**omejitev poskusov**).
 4. V tvojem imenu objavi komentar `@copilot … poskus N/3` z navodili in omejitvami.
 5. Copilot (oblak GitHub) prebere »Izid za agenta«, popravi kodo in **pusha na isto vejo PR**.
@@ -59,3 +59,19 @@ Skupaj ~8 minut. Po predstavitvi: `./demo.sh ponastavi`.
    - **korak 4:** Avtor: agent, Agentni pregled ✓, Vrata »potreben človek«.
 3. Če kateri ne kaže pričakovanega, mi pošlji povezavo. Ponoviš lahko samo ta korak tako, da PR zapreš in
    znova poženeš `./demo.sh priprava` (ostale PR-je prej zapri z `ponastavi --vse`).
+
+## Simulacija brez kreditov (`AGENT_ZANKA_SIMULACIJA=1`)
+
+V demu se noben agent ne zažene. Vse, kar se pokaže kot delo agenta, je resničen izhod iz prejšnjega zagona:
+
+- **Zanka (korak 1):** cevovod objavi enak komentar »Zanka popravkov · poskus 1/3 · @copilot …«, a Copilota
+  ne sproži. Copilotov resničen popravek pokažeš na **PR #6** (commit `f99489e`, soavtor copilot-swe-agent).
+- **Agentni pregled (korak 3):** `./demo.sh priprava` ponovno objavi resničen pregled iz zagona na PR #12
+  (tabela ✗ in komentar na vrstici `NalogService`) ter oceno `skladnost-ni-ok` → Vrata skladnosti ✗.
+  V nogi pregleda je povezava na resničen zagon.
+- **Ocena agenta (korak 4):** priprava doda oznako `skladnost-ok` (pri resničnem zagonu jo doda agent) →
+  Vrata: »Avtor agent · potreben človek« → v živo `./demo.sh odobri`.
+
+Deterministični deli (CI, Izid za agenta, Avtor spremembe, Zaščita cevovoda, Testi niso oslabljeni,
+Vrata skladnosti, izdaja) tečejo zares. Na delavnici lahko pošteno poveš: »izhode agentov kažem iz
+jutranjega zagona, ker v živo trajajo deset minut«.

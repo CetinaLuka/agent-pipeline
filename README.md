@@ -48,7 +48,8 @@ Podatkovna baza se ustvari ob prvem zagonu v `backend/data/` in se ohrani med po
 
 - `.github/workflows/ci.yml` - za vsak PR: lint in pravila (ESLint, ArchUnit, `scripts/preveri-pravila.sh`), enotski testi, kakovost (pokritost ≥ 70 %), gradnja enega `.jar` z vgrajenim frontendom, testni deploy in funkcijski testi v brskalniku (`e2e/`). Ob padcu funkcijskih testov k PR doda komentar s posnetki zaslona; ko uspejo, PR deploya na testni stack v Portainerju.
 - `.github/workflows/izdaja.yml` - po mergu v `main`: isti cevovod, paket dokazov in produkcija, ki čaka na odobritev v okolju `production` in nato deploya stack na Portainer (`compose.yaml`).
-- `.github/workflows/agentni-pregled.md`, `analiza-neuspeha.md` - agentna koraka (GitHub Agentic Workflows, Copilot); pred uporabo ju prevedi z `gh aw compile`.
+- `.github/workflows/agentni-pregled.md` - agentni pregled (GitHub Agentic Workflows, Copilot); pred uporabo ga prevedi z `gh aw compile`.
+- `.github/workflows/pravila-ekipe.yml` - zaščita (avtor, cevovod, testi) in vrata skladnosti; `agentna-zanka.yml` - zanka popravkov in sprožitev pregleda.
 - `.github/workflows/samodejni-popravek.yml` - po padcu CI sproži agenta (`@codex` ali `@copilot`) za popravek, največ 3 krat.
 
 ## Funkcijski testi lokalno

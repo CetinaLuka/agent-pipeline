@@ -33,15 +33,20 @@ stanje() {  # stanje <success|failure|pending> <kratek opis> <podrobnosti>
 # Nova revizija: prejšnja presoja agenta ne velja več.
 case "$DOGODEK" in
   pull_request/opened|pull_request/synchronize|pull_request/reopened)
-    for o in skladnost-ok skladnost-ni-ok pregledal-clovek; do gh pr edit "$PR" --remove-label "$o" >/dev/null 2>&1 || true; done
+    for o in skladnost-ok skladnost-ni-ok pregledal-clovek za-pregled; do gh pr edit "$PR" --remove-label "$o" >/dev/null 2>&1 || true; done
     stanje pending "Čakam na agentni pregled" "Nova revizija ${SHA::7}." ;;
 esac
 
 oznake=" $(echo "$podatki" | jq -r '[.labels[].name] | join(" ")') "
-[[ "$oznake" == *" skladnost-ni-ok "* ]] && \
+if [[ "$oznake" == *" skladnost-ni-ok "* ]]; then
+  # Agentni pregled je našel neskladje: zanka popravkov pozove agenta (če ima PR oznako agent-popravlja).
+  GH_TOKEN="${AGENT_PAT:-}" bash scripts/poziv-agentu.sh "$PR" \
+    "Agentni pregled je našel neskladje s SPEC.md." \
+    "pregled **»Agentni pregled«**: tabelo kriterijev in komentarje na vrsticah." || true
   stanje failure "Agent: ni skladno s SPEC.md" "Glej komentar »Agentni pregled«. Človek lahko presojo preglasi z oznako skladnost-ok."
+fi
 [[ "$oznake" != *" skladnost-ok "* ]] && \
-  stanje pending "Čakam na agentni pregled" "Oznake skladnost-ok še ni."
+  stanje pending "Čakam na agentni pregled" "Agentni pregled teče, ko so CI, zaščita cevovoda in testi zeleni."
 
 # Kdo je dodal oznako? Človek lahko presojo agenta preglasi - to je zavestna odločitev, zato jo zabeležimo.
 kdo=$(gh api "repos/${GITHUB_REPOSITORY}/issues/${PR}/events" --paginate \
@@ -78,6 +83,25 @@ if [ "$stevilo" -gt "$MAX_DATOTEK" ] && [ "$odobritve" -eq 0 ]; then
   stanje failure "Avtor ${AVTOR} · potreben človek: ${stevilo} datotek" "Meja je ${MAX_DATOTEK} datotek. Potrebna je človeška odobritev PR ali oznaka pregledal-clovek (lastnik)."
 fi
 if [ -n "$obcutljive" ] && [ "$OBCUTLJIVO_ZAHTEVA_CLOVEKA" = 1 ] && [ "$odobritve" -eq 0 ]; then
+  {
+    echo "<!-- vrata-skladnosti -->"
+    echo "### 🚦 Vrata skladnosti · potreben človek"
+    echo
+    echo "| | |"
+    echo "|---|---|"
+    echo "| Ocena agenta | ✓ skladno s SPEC.md |"
+    echo "| Avtor spremembe | ${AVTOR} |"
+    echo "| Občutljive spremembe | ${obcutljive} |"
+    echo
+    echo "Pravilo ekipe: občutljive spremembe, ki jih pripravi ${AVTOR}, pregleda človek."
+    echo "Lastnik potrdi z oznako \`pregledal-clovek\` ali z odobritvijo PR."
+  } > vrata.md
+  bash scripts/lepljivi-komentar.sh "$PR" vrata-skladnosti vrata.md
   stanje failure "Avtor ${AVTOR} · potreben človek: občutljive spremembe" "Občutljive spremembe: ${obcutljive}. Potrebna je človeška odobritev PR ali oznaka pregledal-clovek (lastnik)."
+fi
+if gh api "repos/${GITHUB_REPOSITORY}/issues/${PR}/comments" --paginate --jq '.[].body' | grep -q '^<!-- vrata-skladnosti -->'; then
+  printf '<!-- vrata-skladnosti -->\n### ✅ Vrata skladnosti · odprta\n\nOcena agenta: skladno · pregledal človek: %s · revizija `%s`\n' \
+    "${dodal:-odobritev PR}" "${SHA:0:7}" > vrata.md
+  bash scripts/lepljivi-komentar.sh "$PR" vrata-skladnosti vrata.md
 fi
 stanje success "Avtor ${AVTOR} · skladno, pravila izpolnjena" "Avtor: ${AVTOR}. Datotek: ${stevilo}, človeških odobritev: ${odobritve}. Oznako skladnost-ok dodal: ${kdo}."

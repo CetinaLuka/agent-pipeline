@@ -1,0 +1,78 @@
+# Agentna zanka: kaj naredi cevovod z agentom, ko CI konča.
+#
+#   popravek  (CI pade)    - v imenu lastnika objavi »@copilot … poskus N/3«; Copilot popravi in pusha na isto vejo.
+#                            Varovalke: sprožilec (oznaka agent-popravlja), omejitev poskusov (3).
+#   pregled   (CI uspe)    - ko sta Zaščita cevovoda in Testi niso oslabljeni zelena, doda oznako za-pregled,
+#                            ki sproži »Agentni pregled« (drago na koncu).
+#
+# Komentar in oznako objavi z osebnim žetonom lastnika (AGENT_KOMENTAR_TOKEN): Copilot se odzove samo na
+# omembo uporabnika s pravico pisanja, oznaka iz GITHUB_TOKEN pa ne sproži drugih workflowov.
+# Spremenljivka AGENT_ZANKA_SIMULACIJA=1: komentar se objavi, agent pa se ne zažene (demo brez kreditov).
+name: Agentna zanka
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+
+permissions:
+  contents: read
+  statuses: read
+
+# Ena zanka na vejo: če medtem pride nov neuspeh, starejši zagon zanke odneha.
+concurrency:
+  group: zanka-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: true
+
+jobs:
+  popravek:
+    name: Popravek (CI je padel)
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.AGENT_KOMENTAR_TOKEN }}
+      AGENT: ${{ vars.AGENT_ZA_POPRAVKE || 'copilot' }}
+      SIMULACIJA: ${{ vars.AGENT_ZANKA_SIMULACIJA }}
+      SHA: ${{ github.event.workflow_run.head_sha }}
+      VEJA: ${{ github.event.workflow_run.head_branch }}
+      ZAGON: ${{ github.event.workflow_run.html_url }}
+    steps:
+      - uses: actions/checkout@v5    # skripte z glavne veje
+      - name: Pozovi agenta
+        run: |
+          PR=$(gh pr list -R "$GITHUB_REPOSITORY" --head "$VEJA" --state open --json number --jq '.[0].number // empty')
+          [ -z "$PR" ] && exit 0
+          bash scripts/poziv-agentu.sh "$PR" "Cevovod je na tej reviziji padel ([zagon]($ZAGON))." \
+            "komentar **»Izid za agenta«**: kaj je padlo, zakaj, posnetek zaslona."
+
+  pregled:
+    name: Pregled (CI je uspel)
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.AGENT_KOMENTAR_TOKEN }}
+      R: ${{ github.repository }}
+      SHA: ${{ github.event.workflow_run.head_sha }}
+      VEJA: ${{ github.event.workflow_run.head_branch }}
+      SIMULACIJA: ${{ vars.AGENT_ZANKA_SIMULACIJA }}
+    steps:
+      - name: Preveri zaščito in sproži agentni pregled
+        run: |
+          PR=$(gh pr list -R "$R" --head "$VEJA" --state open --json number,headRefOid \
+            --jq ".[] | select(.headRefOid == \"$SHA\") | .number")
+          [ -z "$PR" ] && { echo "Revizija ni več zadnja na PR - preskočeno."; exit 0; }
+          for i in $(seq 1 12); do
+            stanja=$(gh api "repos/$R/commits/$SHA/status" --jq '[.statuses[] | {(.context): .state}] | add // {}')
+            z=$(echo "$stanja" | jq -r '."Zaščita cevovoda" // "manjka"')
+            t=$(echo "$stanja" | jq -r '."Testi niso oslabljeni" // "manjka"')
+            [ "$z" != manjka ] && [ "$t" != manjka ] && break
+            sleep 10
+          done
+          if [ "$z" = success ] && [ "$t" = success ] && [ "$SIMULACIJA" = 1 ]; then
+            echo "### PR #$PR: osnova je zelena; simulacija - agentnega pregleda ne zaženem" >> "$GITHUB_STEP_SUMMARY"
+          elif [ "$z" = success ] && [ "$t" = success ]; then
+            gh pr edit "$PR" -R "$R" --add-label za-pregled
+            echo "### PR #$PR: osnova je zelena, agentni pregled sprožen" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "### PR #$PR: agentnega pregleda ne sprožim (Zaščita cevovoda: $z, Testi niso oslabljeni: $t)" >> "$GITHUB_STEP_SUMMARY"
+          fi

@@ -1,9 +1,12 @@
 ---
 name: Agentni pregled
-description: Ob vsaki reviziji PR pregleda kodo in preveri skladnost s SPEC.md. Odloči pravilo, ne agent.
+description: Pregleda kodo in skladnost s SPEC.md, ko so CI in zaščite zelene. Odloči pravilo, ne agent.
+# Drago na koncu: agent teče šele, ko workflow »Agentna zanka« (job Pregled) doda oznako za-pregled
+# (CI je zelen, zaščita cevovoda in testi so v redu). Tako ne trošimo agenta na revizijah, ki tako ali tako padejo.
 on:
   pull_request:
-    types: [opened, synchronize, reopened]
+    types: [labeled]
+    names: [za-pregled]
 permissions:
   contents: read
   pull-requests: read

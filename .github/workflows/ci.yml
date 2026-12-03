@@ -317,7 +317,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      pull-requests: write
+      pull-requests: read
     steps:
       - uses: actions/checkout@v5
         with:
@@ -325,7 +325,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: artefakti
-      - name: Pripravi paket dokazov in ga objavi v PR
+      - name: Pripravi paket dokazov (povzetek zagona)
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
@@ -334,4 +334,3 @@ jobs:
         run: |
           bash scripts/paket-dokazov.sh artefakti pr > paket-dokazov.md
           cat paket-dokazov.md >> "$GITHUB_STEP_SUMMARY"
-          bash scripts/lepljivi-komentar.sh "$PR" paket-dokazov paket-dokazov.md

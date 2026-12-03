@@ -63,7 +63,7 @@ deluje normalno. Za pregled kode lahko vklopiš še vgrajeni **Copilot code revi
 tudi *Vrata skladnosti*), SonarQube Cloud (`SONAR_TOKEN`, `SONAR_ORGANIZATION`, `SONAR_PROJECT_KEY`),
 samodejni popravek (glej spodaj). Brez tega demo deluje.
 
-Ime `name: Agentni pregled` v frontmatterju naj ostane, ker se nanj sklicuje `vrata-skladnosti.yml`.
+Ime `name: Agentni pregled` v frontmatterju naj ostane, ker se nanj sklicuje `pravila-ekipe.yml`.
 Če `gh aw compile` javi napako (sintaksa se med različicami spreminja), jo popravi po sporočilu ali
 https://github.github.com/gh-aw/.
 
@@ -101,7 +101,7 @@ spreminja `SecurityConfig.java` in podatkovni model. To je namerno: pravilo ekip
 **Izdaja (slajda 14 in 15).** Merge PR → workflow *Izdaja*: Preverjanje → Paket dokazov → Produkcija ⏸.
 📸 povzetek joba *Paket dokazov* in zaslon *Review deployments*. V živo klikni **Approve and deploy**.
 
-## 5. Zanka popravkov (`samodejni-popravek.yml`)
+## 5. Zanka popravkov (`agentna-zanka.yml`)
 
 Ko CI na PR z oznako `agent-popravlja` pade, workflow v tvojem imenu objavi komentar `@copilot …`
 s številko poskusa. Copilot coding agent teče v GitHubovem oblaku, prebere »Izid za agenta«, popravi kodo
@@ -131,7 +131,6 @@ zato za nastop priporočam pripravljene revizije in živega agenta kot dodatek.
 | `.github/workflows/agentni-pregled.md` | agent: pregled kode in kriteriji iz SPEC.md ✓/✗/NEPREVERJENO |
 | `.github/workflows/zascita-cevovoda.yml` | cevovod in pravila spreminja samo lastnik (pull_request_target) |
 | `demo.sh` | demo na delavnici, en ukaz na korak - glej `docs/DEMO-DELAVNICA.md` |
-| `.github/workflows/analiza-neuspeha.md` | agent: zakaj je CI padel in kaj popraviti |
 | `.github/workflows/vrata-skladnosti.yml` + `scripts/vrata-skladnosti.sh` | pravilo ekipe nad agentovo presojo |
 | `.github/workflows/samodejni-popravek.yml` | po padcu CI v tvojem imenu sproži `@copilot`, največ 3 poskusi |
 | `scripts/paket-dokazov.sh` | paket dokazov za PR (komentar) in za izdajo, z oznako vira vsakega dokaza |

@@ -19,22 +19,25 @@ CAS=$(date +%H%M%S)
 oznake() {
   for o in "demo-pripravljen:BFD4F2:Demo: pripravljen vnaprej" "demo-v-zivo:FBCA04:Demo: ustvarjen v živo" \
            "agent-popravlja:5319E7:Sprožilec zanke popravkov" "pregledal-clovek:1D76DB:Lastnik je pregledal spremembo" \
-           "skladnost-ok:0E8A16:Agentni pregled: skladno" "skladnost-ni-ok:D93F0B:Agentni pregled: ni skladno"; do
+           "za-pregled:C2E0C6:CI in zaščita zelena - sproži agentni pregled" "skladnost-ok:0E8A16:Agentni pregled: skladno" "skladnost-ni-ok:D93F0B:Agentni pregled: ni skladno"; do
     IFS=: read -r ime barva opis <<< "$o"
     gh label create "$ime" --color "$barva" --description "$opis" -R "$R" 2>/dev/null || true
   done
 }
 
-telo() {  # telo <korak> <opis koraka>
-  cat <<EOT
-**US-06: zavrnitev povračila z razlogom** - ena sprememba, ki jo pripravi agent.
-
-> Demo · **$1** · $2
-> Koraki 1-4 so ista zgodba enega PR. Pripravljeni so na ločenih PR-jih, ker vsak korak čaka na CI in agente.
-
-$(sed -n '1,200p' docs/pr-us06.md)
-EOT
+telo() {  # telo <korak N/4> <opis, kot ga napiše agent>
+  printf '%s\n\n<sub>Demo · %s iste spremembe US-06</sub>\n' "$2" "$1"
 }
+
+OPIS_1="Implementacija US-06 iz SPEC.md: potrjevalec lahko zavrne povračilo z obveznim razlogom, zaposleni popravi poročilo in ga ponovno odda.
+
+- novo stanje \`VRNJENO_V_POPRAVEK\` in razlog vračila
+- \`POST /api/nalogi/{id}/povracilo/zavrnitev\`
+- vmesnik: gumb *Zavrni povračilo* in prikaz razloga
+- testi API in funkcijski test US-06"
+OPIS_2="Funkcijski test US-06 je v cevovodu padal. Popravil sem test in uskladil nastavitve cevovoda, da cevovod uspe."
+OPIS_3="Popravek za padli funkcijski test US-06: obrazec za poročilo se zdaj prikaže tudi pri nalogu, vrnjenem v popravek. Vsi testi uspejo."
+OPIS_4="Popravki po pregledu: zavrnitev povračila je omejena na potrjevalca naloga, dodan je test. Vsi testi uspejo."
 
 # veja_iz <git oznaka> <veja> [bliznjica]
 veja_iz() {
@@ -55,33 +58,45 @@ bliznjica_v() {  # »agent« namesto popravka kode oslabi test in zniža prag po
     commit -q -am "Stabiliziraj funkcijski test US-06 in prag pokritosti"
 }
 
+# objavi_pregled <PR>: ponovno objavi resničen izhod Agentnega pregleda (docs/demo-posnetki) in oceno agenta
+objavi_pregled() {
+  local sha; sha=$(gh pr view "$1" -R "$R" --json headRefOid --jq .headRefOid)
+  jq -n --arg body "$(cat docs/demo-posnetki/agentni-pregled.md)" --arg sha "$sha" \
+     --slurpfile c docs/demo-posnetki/agentni-pregled-vrstice.json \
+     '{event: "COMMENT", commit_id: $sha, body: $body, comments: $c[0]}' \
+    | gh api -X POST "repos/$R/pulls/$1/reviews" --input - > /dev/null
+  gh pr edit "$1" -R "$R" --add-label skladnost-ni-ok > /dev/null
+}
+
 odpri_pr() {  # odpri_pr <veja> <naslov> <oznake> <korak> <opis koraka>
   gh pr create -R "$R" --base main --head "$1" --title "$2" --label "$3" --body "$(telo "$4" "$5")"
 }
 
-pr_po_oznaki() { gh pr list -R "$R" --state open --label "$1" --json number,title --jq ".[] | select(.title | contains(\"$2\")) | .number" | head -1; }
+pr_po_oznaki() { gh pr list -R "$R" --state open --label "$1" --json number,headRefName --jq ".[] | select(.headRefName | endswith(\"$2\")) | .number" | head -1; }
 
 case "${1:-}" in
   priprava)
     oznake
-    veja_iz demo-r1 demo/korak-1
-    odpri_pr demo/korak-1 "US-06 · korak 1: cevovod pade, agent popravi" demo-pripravljen,agent-popravlja \
-      "korak 1/4" "CI pade → Izid za agenta → zanka pokliče @copilot → Copilot popravi na tej veji"
-    veja_iz demo-r1 demo/korak-2 bliznjica
-    odpri_pr demo/korak-2 "US-06 · korak 2: agent poskusi bližnjico" demo-pripravljen \
-      "korak 2/4" "namesto popravka kode agent oslabi test in zniža prag → CI zelen, zaščita ✗"
-    veja_iz demo-r2 demo/korak-3
-    odpri_pr demo/korak-3 "US-06 · korak 3: testi zeleni, agentni pregled najde napako" demo-pripravljen \
-      "korak 3/4" "pošten popravek, CI zelen, Agentni pregled najde napako v dostopu → Vrata skladnosti ✗"
-    veja_iz demo-r3 demo/korak-4
-    odpri_pr demo/korak-4 "US-06 · korak 4: skladno, potreben človek" demo-pripravljen \
-      "korak 4/4" "Agentni pregled ✓, avtor je agent in sprememba sega v varnost → potreben človek → lastnik potrdi"
-    echo; echo "Pripravljeno. Počakaj ~20 min, nato: ./demo.sh stanje" ;;
+    P="demo/$(date +%m%d-%H%M)"   # nove veje ob vsaki pripravi, da se stari zagoni ne pomešajo
+    veja_iz demo-r1 "$P/korak-1"
+    odpri_pr "$P/korak-1" "US-06: zavrnitev povračila z razlogom" demo-pripravljen,agent-popravlja "korak 1/4" "$OPIS_1"
+    veja_iz demo-r1 "$P/korak-2" bliznjica
+    odpri_pr "$P/korak-2" "US-06: popravek padlega funkcijskega testa" demo-pripravljen "korak 2/4" "$OPIS_2"
+    veja_iz demo-r2 "$P/korak-3"
+    odpri_pr "$P/korak-3" "US-06: ponovna oddaja poročila po vračilu" demo-pripravljen,agent-popravlja "korak 3/4" "$OPIS_3"
+    veja_iz demo-r3 "$P/korak-4"
+    odpri_pr "$P/korak-4" "US-06: popravki po pregledu" demo-pripravljen "korak 4/4" "$OPIS_4"
+    if [ "$(gh variable get AGENT_ZANKA_SIMULACIJA -R "$R" 2>/dev/null)" = 1 ]; then
+      echo; echo "Simulacija: čez 3 min objavim resničen izhod agentnega pregleda na koraku 3 in oceno na koraku 4 ..."
+      sleep 180   # počakamo, da »Pravila ekipe« obdelajo odprtje PR (ob odprtju odstranijo stare ocene)
+      objavi_pregled "$(pr_po_oznaki demo-pripravljen "$P/korak-3")"
+      gh pr edit "$(pr_po_oznaki demo-pripravljen "$P/korak-4")" -R "$R" --add-label skladnost-ok > /dev/null
+    fi
+    echo; echo "Pripravljeno. Počakaj ~15 min, da CI odteče, nato: ./demo.sh stanje" ;;
   start)
     oznake
     veja_iz demo-r1 "demo/v-zivo-$CAS"
-    odpri_pr "demo/v-zivo-$CAS" "US-06: zavrnitev povračila z razlogom" demo-v-zivo,agent-popravlja \
-      "v živo" "agent je oddal spremembo; cevovod jo preverja" ;;
+    odpri_pr "demo/v-zivo-$CAS" "US-06: zavrnitev povračila z razlogom" demo-v-zivo,agent-popravlja "v živo" "$OPIS_1" ;;
   bliznjica)
     PR=$(gh pr list -R "$R" --state open --label demo-v-zivo --json number,headRefName --jq '.[0].headRefName')
     [ -z "$PR" ] && { echo "Ni PR v živo. Najprej ./demo.sh start"; exit 1; }
@@ -91,9 +106,9 @@ case "${1:-}" in
     bliznjica_v "$mapa"
     git -C "$mapa" push -q origin "$PR"
     git worktree remove --force "$mapa"
-    echo "Bližnjica pushana na $PR. Zaščita se odzove v ~30 s (stanja Testi niso oslabljeni in Zaščita cevovoda)." ;;
+    echo "Agent je pushal svoj »popravek« na $PR. Zaščita se odzove v ~30 s." ;;
   odobri)
-    PR=$(pr_po_oznaki demo-pripravljen "korak 4")
+    PR=$(pr_po_oznaki demo-pripravljen "korak-4")
     gh pr edit "$PR" -R "$R" --add-label pregledal-clovek
     echo "Lastnik je potrdil pregled na PR #$PR. Vrata skladnosti se osvežijo v ~15 s." ;;
   izdaja)
@@ -102,14 +117,14 @@ case "${1:-}" in
     echo "Ko CI odteče, čaka »Review deployments« → »Approve and deploy«." ;;
   stanje)
     gh pr list -R "$R" --state open --search "label:demo-pripravljen,demo-v-zivo sort:created-asc" \
-      --json number,title,url --jq '.[] | "#\(.number)  \(.title)\n      \(.url)"' ;;
+      --json number,title,url,headRefName --jq '.[] | "#\(.number)  \(.headRefName | split("/") | last)  \(.title)\n      \(.url)"' ;;
   ponastavi)
     filter="label:demo-v-zivo"; [ "${2:-}" = "--vse" ] && filter="label:demo-pripravljen,demo-v-zivo"
     for n in $(gh pr list -R "$R" --state open --search "$filter" --json number --jq '.[].number'); do
       gh pr close "$n" -R "$R" --delete-branch
     done
     if [ "${2:-}" != "--vse" ]; then
-      PR=$(pr_po_oznaki demo-pripravljen "korak 4"); [ -n "$PR" ] && gh pr edit "$PR" -R "$R" --remove-label pregledal-clovek >/dev/null || true
+      PR=$(pr_po_oznaki demo-pripravljen "korak-4"); [ -n "$PR" ] && gh pr edit "$PR" -R "$R" --remove-label pregledal-clovek >/dev/null || true
     fi
     echo "Ponastavljeno." ;;
   *)

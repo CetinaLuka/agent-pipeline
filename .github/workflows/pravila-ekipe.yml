@@ -1,0 +1,68 @@
+# Pravila ekipe: deterministična pravila, ki jih agent ne more spremeniti ali obiti.
+#
+#   zascita  (ko se CI za PR začne)  - teče iz glavne veje (workflow_run), kode iz PR ne izvaja.
+#            Stanja: »Avtor spremembe«, »Zaščita cevovoda«, »Testi niso oslabljeni«   (scripts/zascita.sh)
+#   vrata    (nova revizija, oznake, konec agentnega pregleda)
+#            »Agent presodi, pravilo odloči«: iz ocene agenta in vrste sprememb nastavi
+#            stanje »Vrata skladnosti«                                                 (scripts/vrata-skladnosti.sh)
+#
+# Pravila (pragove) nastavlja ekipa v skriptah - kot pri quality gatu. Spreminja jih samo lastnik (CODEOWNERS).
+name: Pravila ekipe
+
+on:
+  workflow_run:
+    workflows: ["CI", "Agentni pregled"]
+    types: [requested, completed]
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+  statuses: write
+
+jobs:
+  zascita:
+    name: Zaščita (avtor, cevovod, testi)
+    if: >-
+      github.event_name == 'workflow_run' && github.event.action == 'requested' &&
+      github.event.workflow_run.name == 'CI' && github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5    # glavna veja, ne PR
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - name: Avtor, cevovod in testi
+        env:
+          GH_TOKEN: ${{ github.token }}
+          R: ${{ github.repository }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          PR: ${{ github.event.workflow_run.pull_requests[0].number }}
+          VEJA: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          [ -z "$PR" ] && export PR=$(gh pr list -R "$R" --head "$VEJA" --state open --json number --jq '.[0].number // empty')
+          [ -z "$PR" ] && { echo "Ni PR-ja."; exit 0; }
+          bash scripts/zascita.sh
+
+  vrata:
+    name: Vrata skladnosti
+    if: >-
+      github.event_name == 'pull_request' ||
+      (github.event.action == 'completed' && github.event.workflow_run.name == 'Agentni pregled')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Uporabi pravilo
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DOGODEK: ${{ github.event_name }}/${{ github.event.action }}
+          PR: ${{ github.event.pull_request.number || github.event.workflow_run.pull_requests[0].number }}
+          SHA: ${{ github.event.pull_request.head.sha || github.event.workflow_run.head_sha }}
+          VEJA: ${{ github.event.workflow_run.head_branch || github.event.pull_request.head.ref }}
+          AGENT_PAT: ${{ secrets.AGENT_KOMENTAR_TOKEN }}
+          AGENT: ${{ vars.AGENT_ZA_POPRAVKE || 'copilot' }}
+          SIMULACIJA: ${{ vars.AGENT_ZANKA_SIMULACIJA }}
+        run: bash scripts/vrata-skladnosti.sh

@@ -1,0 +1,8 @@
+[
+ {
+  "path": "backend/src/main/java/si/podjetje/potninalogi/service/NalogService.java",
+  "line": 113,
+  "side": "RIGHT",
+  "body": "Napaka v dostopu: preverja se samo vloga (`POTRJEVALEC`), ne pa dodeljeni potrjevalec. Nina Vidmar lahko tako zavrne povračilo Aninega naloga (dodeljen je Marku). SPEC US-06 zahteva `403` za drugega potrjevalca. Druge metode (`potrdi`, `potrdiPovracilo`) uporabljajo `najdiZaPotrjevalca(u, id)`; uporabi ga tudi tukaj. Test za tujega potrjevalca ne obstaja (`zaposleniNeMoreZavrnitiPovracila` pokrije samo zaposlenega)."
+ }
+]
