@@ -25,6 +25,7 @@ export default function PodrobnostiNaloga({ id, uporabnik, obNazaj }: Props) {
   const [uspeh, setUspeh] = useState<string | null>(null);
   const [posiljanje, setPosiljanje] = useState(false);
   const [porocilo, setPorocilo] = useState<PorociloVnos>(PRAZNO_POROCILO);
+  const [razlog, setRazlog] = useState('');
   const [napakePolj, setNapakePolj] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -100,6 +101,12 @@ export default function PodrobnostiNaloga({ id, uporabnik, obNazaj }: Props) {
             <dd>{prikaziCas(nalog.predvidenaVrnitev)}</dd>
           </dl>
 
+          {nalog.status === 'VRNJENO_V_POPRAVEK' && nalog.razlogVracila && (
+            <p className="razlog-vracila">
+              <strong>Razlog vračila:</strong> {nalog.razlogVracila}
+            </p>
+          )}
+
           {nalog.porocilo !== null && (
             <>
               <h3>Dejanski podatki in poročilo</h3>
@@ -137,14 +144,30 @@ export default function PodrobnostiNaloga({ id, uporabnik, obNazaj }: Props) {
           )}
 
           {potrjevalec && nalog.status === 'CAKA_NA_POVRACILO' && (
-            <div className="gumbi">
-              <button
-                type="button"
-                disabled={posiljanje}
-                onClick={() => izvedi(() => api.potrdiPovracilo(id), 'Povračilo stroškov je potrjeno.')}
-              >
-                Potrdi povračilo
-              </button>
+            <div className="obrazec">
+              <div className="gumbi">
+                <button
+                  type="button"
+                  disabled={posiljanje}
+                  onClick={() => izvedi(() => api.potrdiPovracilo(id), 'Povračilo stroškov je potrjeno.')}
+                >
+                  Potrdi povračilo
+                </button>
+              </div>
+              <h3>Zavrnitev povračila</h3>
+              <Polje oznaka="Razlog vračila" napaka={napakePolj.razlog}>
+                <textarea rows={3} value={razlog} onChange={(e) => setRazlog(e.target.value)} maxLength={1000} />
+              </Polje>
+              <div className="gumbi">
+                <button
+                  type="button"
+                  className="nevarno"
+                  disabled={posiljanje}
+                  onClick={() => izvedi(() => api.zavrniPovracilo(id, razlog), 'Povračilo je vrnjeno v popravek.')}
+                >
+                  Zavrni povračilo
+                </button>
+              </div>
             </div>
           )}
 

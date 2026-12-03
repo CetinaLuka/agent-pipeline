@@ -18,7 +18,8 @@ public record NalogDto(
         LocalDateTime dejanskiOdhod,
         LocalDateTime dejanskaVrnitev,
         BigDecimal znesekStroskov,
-        String porocilo
+        String porocilo,
+        String razlogVracila
 ) {
     public static NalogDto iz(PotniNalog n) {
         return new NalogDto(
@@ -33,6 +34,7 @@ public record NalogDto(
                 n.getDejanskiOdhod(),
                 n.getDejanskaVrnitev(),
                 n.getZnesekStroskov(),
-                n.getPorocilo());
+                n.getPorocilo(),
+                n.getRazlogVracila());
     }
 }
