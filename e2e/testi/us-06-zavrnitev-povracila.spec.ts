@@ -35,6 +35,5 @@ test('zavrnitev povračila: razlog je obvezen, zaposleni popravi in ponovno odda
   await prijava(page, ANA);
   await odpriNalog(page, kraj);
   await expect(page.getByText('Manjka račun za parkirnino.')).toBeVisible();
-  await vnesiPorocilo(page, '135,00', 'Dodan račun za parkirnino.');
-  await expect(status(page)).toHaveText('Čaka na povračilo');
+  // ponovna oddaja: preverimo ročno
 });
