@@ -5,11 +5,13 @@ on:
   workflow_run:
     workflows: ["CI"]
     types: [completed]
+    branches: ["demo/**", "us-**", "copilot/**"]   # samo veje PR-jev, ne main
 if: ${{ github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.event == 'pull_request' }}
 permissions:
   contents: read
   actions: read
   pull-requests: read
+  issues: read
 # Model: GitHub Copilot (skrivnost COPILOT_GITHUB_TOKEN). Lahko tudi claude ali codex.
 engine: copilot
 tools:
@@ -28,7 +30,7 @@ Cevovod **CI** je padel. Tvoja naloga je, da razvijalcu ali agentu, ki bo pripra
 natančno poveš, **kaj je šlo narobe in zakaj** - ne da popraviš kodo.
 
 - Zagon cevovoda: ${{ github.event.workflow_run.html_url }} (id `${{ github.event.workflow_run.id }}`)
-- Revizija: `${{ github.event.workflow_run.head_sha }}` na veji `${{ github.event.workflow_run.head_branch }}`
+- Revizija: `${{ github.event.workflow_run.head_sha }}` (ime veje poišči prek orodij GitHub)
 
 ## Postopek
 

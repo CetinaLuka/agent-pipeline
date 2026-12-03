@@ -7,6 +7,7 @@ on:
 permissions:
   contents: read
   pull-requests: read
+  issues: read
 # Model: GitHub Copilot (skrivnost COPILOT_GITHUB_TOKEN).
 engine: copilot
 tools:
